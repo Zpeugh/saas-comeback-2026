@@ -6,8 +6,9 @@
 <title>The SaaS Snapback — Quality at a Discount</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Funnel+Display:wght@300;400;500;600;700;800&family=DM+Sans:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&family=DM+Sans:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+<script src="_ticker_data.js"></script>
 <style>
 :root {
   /* neutral charcoal — zero blue/brown tint */
@@ -47,13 +48,25 @@ html { scroll-behavior: smooth; }
 body {
   background:
     radial-gradient(ellipse at 100% 0%, rgba(255, 201, 61, 0.022) 0%, transparent 55%),
-    var(--coal-1);
+    radial-gradient(ellipse at 0% 100%, rgba(91, 168, 212, 0.018) 0%, transparent 60%),
+    linear-gradient(180deg, #0C0C0D 0%, var(--coal-1) 40%, #0A0A0B 100%);
   color: var(--cream);
   font-family: 'DM Sans', -apple-system, sans-serif;
   font-weight: 400;
   line-height: 1.6;
   overflow-x: hidden;
   min-height: 100vh;
+}
+
+/* Smoke canvas — drifting colored wisps */
+#smokeCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.55;
 }
 
 /* Subtle grain overlay */
@@ -68,6 +81,179 @@ body::before {
   z-index: 1;
 }
 
+/* ====== NAV BAR ====== */
+.navbar {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 100;
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  background: rgba(14, 14, 15, 0.62);
+  border-bottom: 1px solid rgba(227, 198, 139, 0.08);
+  transition: background 0.4s ease, border-color 0.4s ease, transform 0.35s ease;
+}
+.navbar.scrolled {
+  background: rgba(10, 10, 11, 0.82);
+  border-bottom-color: rgba(227, 198, 139, 0.14);
+}
+.nav-inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 14px 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+.nav-brand {
+  font-family: 'Bricolage Grotesque', sans-serif;
+  font-weight: 600;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+  color: var(--cream);
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+.nav-brand .brand-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--amber-2);
+  box-shadow: 0 0 12px rgba(255, 201, 61, 0.7);
+  animation: brandpulse 3.2s ease-in-out infinite;
+}
+@keyframes brandpulse {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.18); }
+}
+.nav-brand .brand-meta {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  color: var(--tan-2);
+  text-transform: uppercase;
+  margin-left: 4px;
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  list-style: none;
+}
+.nav-links a {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--cream-2);
+  text-decoration: none;
+  padding: 8px 12px;
+  border-radius: 2px;
+  position: relative;
+  transition: color 0.25s ease, background 0.25s ease;
+}
+.nav-links a:hover { color: var(--cream); background: rgba(227, 198, 139, 0.06); }
+.nav-links a .nav-num {
+  color: var(--tan-2);
+  margin-right: 6px;
+  font-weight: 700;
+  transition: color 0.25s ease;
+}
+.nav-links a.active { color: var(--cream); }
+.nav-links a.active .nav-num { color: var(--amber-2); }
+.nav-links a.active::after {
+  content: '';
+  position: absolute;
+  left: 12px; right: 12px;
+  bottom: 2px;
+  height: 1px;
+  background: linear-gradient(90deg, var(--amber-2), var(--tan-1));
+  opacity: 0.85;
+}
+
+.nav-toggle {
+  display: none;
+  background: transparent;
+  border: 1px solid rgba(227, 198, 139, 0.16);
+  border-radius: 2px;
+  padding: 8px 10px;
+  cursor: pointer;
+  color: var(--cream);
+}
+.nav-toggle span {
+  display: block;
+  width: 18px; height: 1.5px;
+  background: var(--cream);
+  margin: 4px 0;
+  transition: transform 0.3s ease, opacity 0.3s ease;
+}
+.nav-toggle.open span:nth-child(1) { transform: translateY(5.5px) rotate(45deg); }
+.nav-toggle.open span:nth-child(2) { opacity: 0; }
+.nav-toggle.open span:nth-child(3) { transform: translateY(-5.5px) rotate(-45deg); }
+
+.nav-mobile {
+  display: none;
+  position: fixed;
+  top: 56px; left: 0; right: 0;
+  background: rgba(10, 10, 11, 0.96);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom: 1px solid rgba(227, 198, 139, 0.12);
+  padding: 12px 0 20px;
+  z-index: 99;
+  transform: translateY(-12px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+.nav-mobile.open {
+  transform: translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+.nav-mobile ul {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  padding: 0 24px;
+}
+.nav-mobile a {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--cream-2);
+  text-decoration: none;
+  padding: 14px 4px;
+  border-bottom: 1px solid rgba(227, 198, 139, 0.05);
+  transition: color 0.2s ease, padding-left 0.2s ease;
+}
+.nav-mobile a:last-child { border-bottom: none; }
+.nav-mobile a .nav-num {
+  color: var(--tan-2);
+  font-weight: 700;
+  min-width: 24px;
+}
+.nav-mobile a.active { color: var(--cream); padding-left: 12px; }
+.nav-mobile a.active .nav-num { color: var(--amber-2); }
+.nav-mobile a:hover { color: var(--cream); padding-left: 8px; }
+
+@media (max-width: 980px) {
+  .nav-links { display: none; }
+  .nav-toggle { display: block; }
+  .nav-mobile { display: block; }
+}
+@media (max-width: 540px) {
+  .nav-inner { padding: 12px 20px; }
+  .nav-brand .brand-meta { display: none; }
+}
+
 .container {
   max-width: 1280px;
   margin: 0 auto;
@@ -78,7 +264,7 @@ body::before {
 
 /* ====== HERO ====== */
 header.hero {
-  padding: 80px 0 60px;
+  padding: 140px 0 60px;
   border-bottom: 1px solid var(--line);
   position: relative;
 }
@@ -104,7 +290,7 @@ header.hero {
 }
 
 h1.hero-title {
-  font-family: 'Funnel Display', sans-serif;
+  font-family: 'Bricolage Grotesque', sans-serif;
   font-weight: 500;
   font-size: clamp(48px, 8vw, 112px);
   line-height: 0.92;
@@ -180,7 +366,7 @@ h1.hero-title .underline::after {
   margin-bottom: 10px;
 }
 .stat-value {
-  font-family: 'Funnel Display', sans-serif;
+  font-family: 'Bricolage Grotesque', sans-serif;
   font-size: 44px;
   font-weight: 500;
   line-height: 1;
@@ -210,6 +396,7 @@ section.section {
   padding: 100px 0;
   border-bottom: 1px solid var(--line);
   position: relative;
+  scroll-margin-top: 72px;
 }
 
 .section-header {
@@ -236,7 +423,7 @@ section.section {
 }
 
 .section-title {
-  font-family: 'Funnel Display', sans-serif;
+  font-family: 'Bricolage Grotesque', sans-serif;
   font-weight: 500;
   font-size: clamp(32px, 4.5vw, 56px);
   line-height: 1.0;
@@ -286,7 +473,7 @@ section.section {
 }
 
 .chart-title {
-  font-family: 'Funnel Display', sans-serif;
+  font-family: 'Bricolage Grotesque', sans-serif;
   font-weight: 500;
   font-size: 22px;
   letter-spacing: -0.01em;
@@ -491,7 +678,7 @@ section.section {
   font-family: 'JetBrains Mono', monospace;
 }
 .tier-val {
-  font-family: 'Funnel Display', sans-serif;
+  font-family: 'Bricolage Grotesque', sans-serif;
   font-size: 36px;
   font-weight: 500;
   color: var(--sky-1);
@@ -666,7 +853,7 @@ section.section {
 .t10-rank {
   position: absolute;
   top: 22px; right: 28px;
-  font-family: 'Funnel Display', sans-serif;
+  font-family: 'Bricolage Grotesque', sans-serif;
   font-size: 64px;
   font-weight: 800;
   line-height: 1;
@@ -713,7 +900,7 @@ section.section {
   margin-bottom: 4px;
 }
 .t10-stat-mini .val {
-  font-family: 'Funnel Display', sans-serif;
+  font-family: 'Bricolage Grotesque', sans-serif;
   font-size: 24px;
   font-weight: 500;
   letter-spacing: -0.02em;
@@ -835,7 +1022,7 @@ footer .body p { margin-bottom: 10px; }
 
 /* Quote */
 .pullquote {
-  font-family: 'Funnel Display', sans-serif;
+  font-family: 'Bricolage Grotesque', sans-serif;
   font-weight: 500;
   font-size: clamp(28px, 4vw, 44px);
   line-height: 1.25;
@@ -857,9 +1044,501 @@ footer .body p { margin-bottom: 10px; }
 .pullquote .yel { color: var(--amber-1); }
 .pullquote .tan { color: var(--tan-1); }
 
+/* ====== RESPONSIVE — fine-grained tuning ====== */
+@media (max-width: 1024px) {
+  .container { padding: 0 28px; }
+  section.section { padding: 80px 0; }
+  header.hero { padding: 130px 0 50px; }
+  .chart-card { padding: 28px; }
+  .chart-wrap { height: 320px; }
+}
+
+@media (max-width: 880px) {
+  .container { padding: 0 24px; }
+  header.hero { padding: 110px 0 44px; }
+  section.section { padding: 64px 0; }
+  .hero-stamp { margin-bottom: 22px; }
+  h1.hero-title { margin-bottom: 24px; }
+  .hero-sub { margin-bottom: 40px; }
+  .section-header { margin-bottom: 40px; gap: 12px; }
+  .chart-card { padding: 22px; }
+  .chart-wrap { height: 280px; }
+  .pullquote { padding: 40px 0; }
+  .insight { padding: 24px 26px; margin-top: 32px; }
+  .stat { padding: 22px 20px; }
+  .t10-card { padding: 24px 22px 20px; }
+  .t10-rank { font-size: 52px; top: 18px; right: 22px; }
+  .t10-grid { gap: 14px; }
+  .tier-grid { gap: 12px; margin-top: 24px; }
+  .tier { padding: 20px; }
+  footer { padding: 48px 0 64px; }
+  .t10-formula { font-size: 11px; padding: 18px 20px; }
+}
+
+@media (max-width: 640px) {
+  .container { padding: 0 20px; }
+  header.hero { padding: 100px 0 36px; }
+  section.section { padding: 52px 0; }
+  .hero-stamp { font-size: 10px; letter-spacing: 0.18em; margin-bottom: 18px; }
+  .hero-stamp::before { width: 22px; }
+  h1.hero-title { letter-spacing: -0.02em; line-height: 0.95; }
+  .hero-sub { font-size: 16px; margin-bottom: 32px; }
+  .section-title { letter-spacing: -0.02em; line-height: 1.05; }
+  .section-lede { font-size: 16px; }
+  .chart-card { padding: 18px; }
+  .chart-card::before, .chart-card::after { width: 12px; height: 12px; }
+  .chart-title { font-size: 18px; }
+  .chart-sub { font-size: 10px; }
+  .chart-wrap { height: 240px; }
+  .pullquote { padding: 32px 0; line-height: 1.3; }
+  .insight { padding: 20px 22px; }
+  .insight-body { font-size: 15px; }
+  .stat { padding: 20px 18px; }
+  .stat-value { font-size: 34px; }
+  .tier-grid { grid-template-columns: 1fr 1fr; }
+  .tier-val { font-size: 30px; }
+  .t10-card { padding: 22px 20px 18px; }
+  .t10-rank { font-size: 44px; top: 16px; right: 18px; }
+  .t10-sym { font-size: 24px; }
+  .t10-stat-mini .val { font-size: 20px; }
+  .t10-bottom { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .t10-bottom .t10-kv:last-child { grid-column: span 2; }
+  .t10-formula { font-size: 10.5px; padding: 16px 18px; overflow-x: auto; }
+  .mover-head, .mover { grid-template-columns: 1fr 70px 70px; gap: 8px; padding-left: 14px; padding-right: 14px; }
+  .mover-head > div:nth-child(4), .mover > .mover-val.mc { display: none; }
+  footer { padding: 40px 0 56px; font-size: 11.5px; }
+  footer .label { margin-bottom: 8px; }
+}
+
+@media (max-width: 420px) {
+  .container { padding: 0 16px; }
+  header.hero { padding: 92px 0 32px; }
+  .stat-grid { grid-template-columns: 1fr; }
+  .stat-value { font-size: 32px; }
+  h1.hero-title { font-size: clamp(38px, 11vw, 56px); }
+  .section-title { font-size: clamp(26px, 8vw, 38px); }
+  .pullquote { font-size: clamp(22px, 6.5vw, 30px); }
+  .t10-grid { gap: 12px; }
+  .t10-card { padding: 20px 18px 16px; }
+  .t10-rank { font-size: 38px; }
+  .t10-grades { gap: 4px; }
+  .t10-grade { padding: 6px 2px; }
+  .t10-grade .l { font-size: 7px; }
+  .t10-grade .g { font-size: 12px; }
+}
+
+/* Reduce-motion respect */
+@media (prefers-reduced-motion: reduce) {
+  #smokeCanvas { display: none; }
+  * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+
+/* ====== TABS (Section II) ====== */
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin: 28px 0 0;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0;
+}
+.tab {
+  background: transparent;
+  border: 0;
+  color: var(--cream-3);
+  padding: 14px 22px 16px;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  cursor: pointer;
+  font-family: inherit;
+  position: relative;
+  transition: color 0.2s ease;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.tab:hover { color: var(--cream-2); }
+.tab.active {
+  color: var(--cream);
+  border-bottom-color: var(--amber-2);
+}
+.tab-label {
+  font-family: 'Funnel Display', sans-serif;
+  font-weight: 600;
+  font-size: 17px;
+  letter-spacing: -0.01em;
+}
+.tab-meta {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: var(--cream-3);
+  letter-spacing: 0.06em;
+}
+.tab.active .tab-meta { color: var(--tan-1); }
+.tab-count {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: var(--coal-1);
+  background: var(--cream-3);
+  padding: 2px 8px;
+  border-radius: 10px;
+  letter-spacing: 0.05em;
+  transition: all 0.2s ease;
+}
+.tab.active .tab-count {
+  background: var(--amber-2);
+  color: var(--coal-1);
+}
+
+.tab-panel {
+  display: none;
+  margin-top: 24px;
+  animation: tabFade 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.tab-panel.active { display: block; }
+@keyframes tabFade {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Correlation row updates */
+.corr-row {
+  grid-template-columns: 240px 1fr 70px 100px !important;
+}
+.corr-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.corr-cat {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 2px 6px 1px;
+  border-radius: 2px;
+  background: var(--coal-4);
+  color: var(--cream-3);
+  flex-shrink: 0;
+}
+.corr-cat.cat-grade        { background: rgba(255, 201, 61, 0.12); color: var(--amber-1); }
+.corr-cat.cat-ownership    { background: rgba(91, 168, 212, 0.12); color: var(--sky-1); }
+.corr-cat.cat-fundamental  { background: rgba(201, 168, 106, 0.15); color: var(--tan-1); }
+.corr-cat.cat-valuation    { background: rgba(168, 137, 80, 0.18); color: var(--tan-2); }
+.corr-cat.cat-rating       { background: rgba(110, 107, 98, 0.25); color: var(--cream-2); }
+.corr-cat.cat-momentum     { background: rgba(225, 90, 58, 0.12); color: var(--rust); }
+.corr-cat.cat-technical    { background: rgba(91, 168, 212, 0.12); color: var(--sky-2); }
+.corr-cat.cat-size         { background: rgba(110, 107, 98, 0.18); color: var(--cream-3); }
+
+.corr-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  font-family: 'JetBrains Mono', monospace;
+}
+.corr-p {
+  font-size: 11px;
+  color: var(--cream-3);
+}
+.corr-p.sig { color: var(--tan-1); font-weight: 500; }
+.corr-n {
+  font-size: 9px;
+  color: var(--cream-3);
+  letter-spacing: 0.04em;
+}
+
+@media (max-width: 720px) {
+  .corr-row { grid-template-columns: 160px 1fr 60px 70px !important; gap: 10px !important; }
+  .corr-cat { display: none; }
+  .corr-p { font-size: 10px; }
+  .tab { padding: 12px 14px 14px; }
+  .tab-label { font-size: 15px; }
+  .tab-meta { display: none; }
+}
+
+/* ====== Updated tier visuals ====== */
+.tier-grid {
+  grid-template-columns: repeat(5, 1fr) !important;
+}
+@media (max-width: 1024px) {
+  .tier-grid { grid-template-columns: repeat(3, 1fr) !important; }
+}
+@media (max-width: 720px) {
+  .tier-grid { grid-template-columns: repeat(2, 1fr) !important; }
+}
+
+/* ====== 6M Perf bucket badge ====== */
+.bucket-grade.gPerf {
+  color: var(--rust);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+/* ====== Top 10 — updated structure ====== */
+.t10-today {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 18px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.t10-stat-mini .val.tan { color: var(--tan-1); }
+
+.t10-perfbar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-bottom: 18px;
+  padding: 10px 4px;
+  background: var(--coal-1);
+  border: 1px solid var(--line);
+  border-radius: 1px;
+}
+.pcell-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.plabel {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8.5px;
+  color: var(--cream-3);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.pcell {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+}
+.pcell.pos { color: var(--sky-1); }
+.pcell.neg { color: var(--amber-2); }
+.pcell.muted { color: var(--cream-3); }
+
+/* ====== FLIP CARDS (Top 10) ====== */
+.t10-card.flip {
+  perspective: 1600px;
+  padding: 0;                /* padding moves to .t10-front so it doesn't double up */
+  background: transparent;
+  border: none;
+  overflow: visible;
+  cursor: pointer;
+}
+.t10-card.flip:hover {
+  transform: none;           /* lift moves to inner so the rotation isn't compounded */
+  box-shadow: none;
+}
+.t10-card.flip::before { display: none; } /* gradient bar lives on the inner front face now */
+
+.t10-card-inner {
+  position: relative;
+  width: 100%;
+  min-height: 100%;
+  transition: transform 0.85s cubic-bezier(0.16, 1, 0.3, 1);
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.t10-card.flipped .t10-card-inner { transform: rotateY(180deg); }
+
+.t10-front, .t10-back {
+  background: linear-gradient(180deg, var(--coal-2), var(--coal-3));
+  border: 1px solid var(--line);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  overflow: hidden;
+  transition: border-color 0.4s ease, box-shadow 0.4s ease;
+}
+.t10-front {
+  position: relative;
+  padding: 28px 28px 24px;
+}
+.t10-front::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 3px;
+  background: linear-gradient(90deg, var(--sky-2) 0%, var(--amber-2) 50%, var(--tan-2) 100%);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.t10-card.flip:hover .t10-front {
+  border-color: var(--tan-2);
+  box-shadow: 0 12px 48px rgba(255, 201, 61, 0.10), 0 0 0 1px rgba(227, 198, 139, 0.25);
+}
+.t10-card.flip:hover .t10-front::before { transform: scaleX(1); }
+.t10-card.flip:hover .t10-rank { color: var(--amber-3); }
+
+.t10-back {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  transform: rotateY(180deg);
+  display: flex;
+  flex-direction: column;
+  padding: 20px 22px 16px;
+}
+
+.t10-flip-hint {
+  position: absolute;
+  bottom: 14px; right: 22px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--tan-2);
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: opacity 0.3s ease, transform 0.3s ease, color 0.3s ease;
+  pointer-events: none;
+}
+.t10-card.flip:hover .t10-flip-hint {
+  opacity: 1;
+  transform: translateX(0);
+  color: var(--amber-2);
+}
+
+/* Back-face layout */
+.t10-back-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 12px;
+}
+.t10-back-head-l { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.t10-back-sym {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+  font-size: 18px;
+  letter-spacing: 0.02em;
+  color: var(--cream);
+}
+.t10-back-price {
+  font-family: 'Bricolage Grotesque', sans-serif;
+  font-weight: 500;
+  font-size: 16px;
+  color: var(--sky-1);
+  letter-spacing: -0.01em;
+}
+.t10-back-range {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  color: var(--cream-3);
+  text-transform: uppercase;
+}
+.t10-back-close {
+  background: transparent;
+  border: 1px solid rgba(227, 198, 139, 0.18);
+  color: var(--cream-2);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  width: 26px; height: 26px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+  flex-shrink: 0;
+}
+.t10-back-close:hover {
+  background: rgba(227, 198, 139, 0.10);
+  color: var(--amber-1);
+  border-color: var(--tan-2);
+  transform: rotate(90deg);
+}
+
+.t10-back-chart {
+  position: relative;
+  flex: 1;
+  min-height: 150px;
+}
+
+.t10-back-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.t10-back-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+.t10-back-pill .pip { width: 10px; height: 2px; border-radius: 1px; display: inline-block; }
+.t10-back-pill .k { color: var(--cream-3); letter-spacing: 0.15em; text-transform: uppercase; font-size: 8.5px; }
+.t10-back-pill .v { color: var(--cream); font-weight: 500; }
+.t10-back-pill .pct { color: var(--cream-3); font-weight: 400; font-size: 9px; padding-left: 4px; }
+.t10-back-pill.tp .pip { background: var(--sky-1); }
+.t10-back-pill.tp .v   { color: var(--sky-1); }
+.t10-back-pill.sl .pip { background: var(--rust); }
+.t10-back-pill.sl .v   { color: var(--rust); }
+.t10-back-pill.last .pip { background: var(--amber-2); }
+.t10-back-pill.last .v   { color: var(--amber-1); }
+
+@media (max-width: 880px) {
+  .t10-front { padding: 24px 22px 20px; }
+  .t10-back { padding: 16px 18px 14px; }
+  .t10-back-sym { font-size: 16px; }
+  .t10-back-price { font-size: 14px; }
+}
+@media (max-width: 480px) {
+  .t10-back-pills { gap: 6px 10px; }
+  .t10-back-pill { font-size: 9.5px; }
+}
+
 </style>
 </head>
 <body>
+
+<canvas id="smokeCanvas" aria-hidden="true"></canvas>
+
+<nav class="navbar" id="navbar">
+  <div class="nav-inner">
+    <a href="#top" class="nav-brand">
+      <span class="brand-dot"></span>
+      SaaS Snapback
+      <span class="brand-meta">18·05·26</span>
+    </a>
+    <ul class="nav-links" id="navLinks">
+      <li><a href="#distribution" data-section="distribution"><span class="nav-num">I</span>Distribution</a></li>
+      <li><a href="#correlations" data-section="correlations"><span class="nav-num">II</span>Factors</a></li>
+      <li><a href="#scatters" data-section="scatters"><span class="nav-num">III</span>Scatter</a></li>
+      <li><a href="#buckets" data-section="buckets"><span class="nav-num">IV</span>Inversion</a></li>
+      <li><a href="#tiers" data-section="tiers"><span class="nav-num">V</span>Tiers</a></li>
+      <li><a href="#movers" data-section="movers"><span class="nav-num">VI</span>Movers</a></li>
+      <li><a href="#top10" data-section="top10"><span class="nav-num">VII</span>Top 10</a></li>
+    </ul>
+    <button class="nav-toggle" id="navToggle" aria-label="Toggle navigation" aria-expanded="false">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+  <div class="nav-mobile" id="navMobile">
+    <ul>
+      <li><a href="#distribution" data-section="distribution"><span class="nav-num">I</span>Distribution</a></li>
+      <li><a href="#correlations" data-section="correlations"><span class="nav-num">II</span>Factor Coupling</a></li>
+      <li><a href="#scatters" data-section="scatters"><span class="nav-num">III</span>Factor Scatter</a></li>
+      <li><a href="#buckets" data-section="buckets"><span class="nav-num">IV</span>The Inversion</a></li>
+      <li><a href="#tiers" data-section="tiers"><span class="nav-num">V</span>Market Cap Tiers</a></li>
+      <li><a href="#movers" data-section="movers"><span class="nav-num">VI</span>The Tape</a></li>
+      <li><a href="#top10" data-section="top10"><span class="nav-num">VII</span>Continuation Slate</a></li>
+    </ul>
+  </div>
+</nav>
+
+<a id="top"></a>
 
 <header class="hero">
   <div class="container">
@@ -868,7 +1547,7 @@ footer .body p { margin-bottom: 10px; }
       The SaaS <span class="accent">Snapback</span>:<br>
       <span class="underline">quality</span> at a <span class="accent">discount</span>.
     </h1>
-    <p class="hero-sub">A single-session statistical decomposition of 120 US-listed software names (&gt;$1B mkt cap). The session's risk-on tape was not indiscriminate — it priced a specific factor signature.</p>
+    <p class="hero-sub">A single-session statistical decomposition of 118 US-listed software names (RAMP excluded as a +27% / 18× relative-volume outlier). The sector is down a median 27% over the trailing six months — today was the first session that meaningfully bid the beaten down. The session's risk-on tape was not indiscriminate — it priced a specific factor signature.</p>
 
     <div class="stat-grid">
       <div class="stat">
@@ -879,12 +1558,12 @@ footer .body p { margin-bottom: 10px; }
       <div class="stat">
         <div class="stat-label">Breadth</div>
         <div class="stat-value warm" id="stat-breadth">—</div>
-        <div class="stat-aux">of 120 names closed green</div>
+        <div class="stat-aux">of 118 names closed green</div>
       </div>
       <div class="stat">
-        <div class="stat-label">5-Day Prior</div>
-        <div class="stat-value neg" id="stat-5d">—</div>
-        <div class="stat-aux">mean prior-week return</div>
+        <div class="stat-label">6-Month Prior</div>
+        <div class="stat-value neg" id="stat-6m">—</div>
+        <div class="stat-aux">median trailing 6-month return</div>
       </div>
       <div class="stat">
         <div class="stat-label">Range</div>
@@ -919,8 +1598,8 @@ footer .body p { margin-bottom: 10px; }
   <div class="container">
     <div class="pullquote">
       The session priced a <span class="tan">specific</span> factor signature:
-      <span class="blue">institutional ownership</span> + <span class="yel">analyst revisions</span> + <span class="blue">profit margin</span>,
-      with the <span class="yel">strongest signal</span> running inverse to recent price momentum.
+      <span class="blue">six-month oversold</span> + <span class="yel">conviction volume</span> + <span class="blue">institutional ownership</span>,
+      with the <span class="yel">strongest signal</span> running inverse to multi-horizon price momentum.
     </div>
   </div>
 </section>
@@ -932,21 +1611,39 @@ footer .body p { margin-bottom: 10px; }
       <div class="section-number">II &nbsp;·&nbsp; Factor Coupling</div>
       <div>
         <h2 class="section-title">What the tape was <span class="it">actually</span> paying for.</h2>
-        <p class="section-lede">Spearman rank correlation against today's % change. Robust to outliers, agnostic to functional form. Sky-blue bars rewarded; lemon-yellow bars punished.</p>
+        <p class="section-lede">Spearman rank correlation against today's % change. Robust to outliers, agnostic to functional form. Sky-blue rewarded, gold punished. Two tabs: meaningful correlation versus statistical noise.</p>
       </div>
     </div>
 
     <div class="chart-card">
       <div class="chart-title">Spearman ρ — feature vs. today's return</div>
-      <div class="chart-sub">Bars · positive = reward · negative = penalty · markers: ✦ p&lt;0.05</div>
-      <div id="corrChart" style="margin-top: 24px;"></div>
+      <div class="chart-sub">31 features tested · positive = reward · negative = penalty · ✦ p&lt;0.05</div>
+
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="signal" role="tab" aria-selected="true">
+          <span class="tab-label">Signal</span>
+          <span class="tab-meta">|ρ| &gt; 0.05</span>
+          <span class="tab-count" id="tabCountSignal">—</span>
+        </button>
+        <button class="tab" data-tab="noise" role="tab" aria-selected="false">
+          <span class="tab-label">Noise</span>
+          <span class="tab-meta">|ρ| ≤ 0.05</span>
+          <span class="tab-count" id="tabCountNoise">—</span>
+        </button>
+      </div>
+
+      <div class="tab-panel active" data-panel="signal">
+        <div id="corrSignal" class="corr-list"></div>
+      </div>
+      <div class="tab-panel" data-panel="noise">
+        <div id="corrNoise" class="corr-list"></div>
+      </div>
     </div>
 
     <div class="insight">
       <div class="insight-marker">⊕ &nbsp; the signature</div>
       <div class="insight-body">
-        The single largest factor was a <strong>negative</strong> relationship with Seeking Alpha's <em>Momentum Grade</em> (ρ = −0.47, p &lt; 0.001) — meaning the <em>weakest</em> recent-price names ripped the hardest.
-        That is the textbook fingerprint of a <strong>quality short-squeeze</strong>: high <em>institutional</em> ownership and <em>short interest</em>, with positive earnings revisions and margins, finally finding a bid after a beaten-down week.
+        Five of the top seven signals are <strong>multi-horizon mean reversion</strong>: Momentum Grade (ρ = −0.49), 6M Prior Return (−0.41), YTD Prior Return (−0.31), and 3M Prior Return (−0.29). The 1-week return is <em>not</em> significant — this is not a snap-back from last week, it is a rotation into <em>year-long</em> losers. <strong>Relative Volume</strong> (+0.34) confirms institutional conviction. Analyst rating consensus (Quant, Wall Street, SA Analyst) is uniformly <em>noise</em>.
       </div>
     </div>
   </div>
@@ -959,29 +1656,29 @@ footer .body p { margin-bottom: 10px; }
       <div class="section-number">III &nbsp;·&nbsp; Factor Scatter</div>
       <div>
         <h2 class="section-title">The <span class="it">four</span> dominant signals.</h2>
-        <p class="section-lede">Each point is one ticker. Regression line in tan. Hover any point for the symbol.</p>
+        <p class="section-lede">Each point is one ticker. Regression line in tan. Hover any point for the symbol. The top four signals tell a coherent story: long-term oversold quality, bought on conviction.</p>
       </div>
     </div>
 
     <div class="scatter-grid">
       <div class="chart-card">
         <div class="chart-title">Change % &nbsp;vs&nbsp; Momentum Grade</div>
-        <div class="chart-sub">inverse · ρ = −0.47</div>
+        <div class="chart-sub">inverse · ρ = −0.49 · p &lt; 0.001</div>
         <div class="chart-wrap"><canvas id="sc0"></canvas></div>
       </div>
       <div class="chart-card">
-        <div class="chart-title">Change % &nbsp;vs&nbsp; Institutional %</div>
-        <div class="chart-sub">direct · ρ = +0.32</div>
+        <div class="chart-title">Change % &nbsp;vs&nbsp; 6M Prior Return</div>
+        <div class="chart-sub">inverse · ρ = −0.41 · p &lt; 0.001</div>
         <div class="chart-wrap"><canvas id="sc1"></canvas></div>
       </div>
       <div class="chart-card">
-        <div class="chart-title">Change % &nbsp;vs&nbsp; Short Interest</div>
-        <div class="chart-sub">direct · ρ = +0.26</div>
+        <div class="chart-title">Change % &nbsp;vs&nbsp; Relative Volume</div>
+        <div class="chart-sub">direct · ρ = +0.34 · p &lt; 0.001</div>
         <div class="chart-wrap"><canvas id="sc2"></canvas></div>
       </div>
       <div class="chart-card">
-        <div class="chart-title">Change % &nbsp;vs&nbsp; EPS Revision Grade</div>
-        <div class="chart-sub">direct · ρ = +0.15</div>
+        <div class="chart-title">Change % &nbsp;vs&nbsp; YTD Prior Return</div>
+        <div class="chart-sub">inverse · ρ = −0.31 · p &lt; 0.001</div>
         <div class="chart-wrap"><canvas id="sc3"></canvas></div>
       </div>
     </div>
@@ -1002,21 +1699,20 @@ footer .body p { margin-bottom: 10px; }
     <div class="two-col">
       <div class="chart-card">
         <div class="chart-title">By Momentum Grade</div>
-        <div class="chart-sub">D / D− / F outperformed A / B by 4–6 percentage points</div>
+        <div class="chart-sub">D / D− / F outperformed A / B by 4–6 percentage points · monotonic inversion</div>
         <div id="momBuckets" style="margin-top: 20px;"></div>
       </div>
       <div class="chart-card">
-        <div class="chart-title">By EPS Revision Grade</div>
-        <div class="chart-sub">A through B tier all up &gt;3% · B− was the soft spot</div>
-        <div id="epsBuckets" style="margin-top: 20px;"></div>
+        <div class="chart-title">By 6-Month Prior-Return Sextile</div>
+        <div class="chart-sub">worst 6M sextile (−66% to −44%) up +4.4% today · best sextile flat</div>
+        <div id="perfBuckets" style="margin-top: 20px;"></div>
       </div>
     </div>
 
     <div class="insight">
       <div class="insight-marker">⊕ &nbsp; the trade</div>
       <div class="insight-body">
-        The cross-section of <strong>F-grade momentum</strong> names (worst recent price) plus <strong>A-grade EPS revisions</strong> (rising estimates) is the day's purest signal.
-        These are <em>profitable, well-followed companies that have been beaten down despite improving fundamentals</em> — and the institutional bid showed up today.
+The two charts measure the same phenomenon from different angles. <strong>SA Momentum Grade</strong> is a discrete proxy for trailing strength; <strong>6-month prior return</strong> is the raw number. Both invert against today's tape. The cross-section that ran hardest: <em>profitable, well-followed companies sitting on a 30–50% six-month drawdown</em>, with a real bid showing up in the volume.
       </div>
     </div>
   </div>
@@ -1028,8 +1724,8 @@ footer .body p { margin-bottom: 10px; }
     <div class="section-header">
       <div class="section-number">V &nbsp;·&nbsp; Market Cap Tiers</div>
       <div>
-        <h2 class="section-title">Mega-cap and small-cap led; mid-cap <span class="it">lagged</span>.</h2>
-        <p class="section-lede">Barbell pattern. The biggest names ran on flows. The smallest names ran on squeeze. The middle is where positioning was already crowded.</p>
+        <h2 class="section-title">Cap-tier dispersion was <span class="it">muted</span>.</h2>
+        <p class="section-lede">All five tiers up between +2% and +4%. Size was not a factor today — the cross-section moved together. The signal was in the factor profile, not the bucket.</p>
       </div>
     </div>
 
@@ -1044,7 +1740,7 @@ footer .body p { margin-bottom: 10px; }
       <div class="section-number">VI &nbsp;·&nbsp; The Tape</div>
       <div>
         <h2 class="section-title">Today's <span class="it">movers</span>.</h2>
-        <p class="section-lede">Up and down ranks reveal which prior-week losers found a bid and which couldn't.</p>
+        <p class="section-lede">Up and down ranks alongside 1-week prior return. A few names that had already started to base appear in the up-list; the down-list is mostly illiquid foreign listings.</p>
       </div>
     </div>
 
@@ -1055,7 +1751,7 @@ footer .body p { margin-bottom: 10px; }
           <div class="mover-head">
             <div>Ticker</div>
             <div style="text-align: right;">Today</div>
-            <div style="text-align: right;">5D Prior</div>
+            <div style="text-align: right;">1W Prior</div>
             <div style="text-align: right;">Mkt Cap</div>
           </div>
           <div id="moversUp"></div>
@@ -1067,7 +1763,7 @@ footer .body p { margin-bottom: 10px; }
           <div class="mover-head">
             <div>Ticker</div>
             <div style="text-align: right;">Today</div>
-            <div style="text-align: right;">5D Prior</div>
+            <div style="text-align: right;">1W Prior</div>
             <div style="text-align: right;">Mkt Cap</div>
           </div>
           <div id="moversDn"></div>
@@ -1090,21 +1786,22 @@ footer .body p { margin-bottom: 10px; }
 
     <div class="t10-intro">
       <div class="t10-thesis">
-        The list below is the intersection of today's signal — <strong>strong fundamentals</strong>, <strong>institutional sponsorship</strong>, and a <em>discount-to-momentum-grade setup</em> — with a confirmation filter (a bid in today's tape) and an exhaustion filter (excluded any name up &gt;20% today).
+        Composite ranking of the factor signature the tape just paid for: <strong>quality fundamentals</strong>, <strong>institutional sponsorship</strong>, a <em>6-month drawdown setup</em>, and <em>confirmation in today's volume</em>. Parabolic moves (&gt;20% today) excluded — those need to digest.
         <br><br>
-        Read this as <strong>candidates</strong> for follow-through, not signals. Every name here has positive analyst revisions and high institutional ownership underwriting the move.
+        Read this as <strong>candidates</strong> for follow-through, not signals. Every name here has a 6-month drawdown the market is starting to close, with positive analyst revisions and high institutional ownership underwriting the rebound.
       </div>
       <div class="t10-formula"><span class="k">composite_score</span> =
-  <span class="v">1.5</span>·z(eps_revision_grade)
+  <span class="v">1.4</span>·z(eps_revision_grade)
 + <span class="v">1.0</span>·z(profitability_grade)
-+ <span class="v">1.0</span>·z(profit_margin)
++ <span class="v">0.9</span>·z(profit_margin)
 + <span class="v">0.8</span>·z(institutional_pct)
 + <span class="v">0.7</span>·z(change_today)
++ <span class="v">0.6</span>·z(relative_volume)
 + <span class="v">0.5</span>·z(short_interest)
 + <span class="v">0.3</span>·z(eps_growth_fwd)
 <span class="c">−</span> <span class="v">0.5</span>·z(momentum_grade)
+<span class="c">−</span> <span class="v">0.8</span>·z(6m_prior_return)
 <span class="c">−</span> <span class="v">0.4</span>·z(log_pe_fwd)
-<span class="c">−</span> <span class="v">0.2</span>·z(5d_perf)
 
 <span class="c">filter:</span> change_today &lt; 20%</div>
     </div>
@@ -1117,15 +1814,15 @@ footer .body p { margin-bottom: 10px; }
   <div class="container">
     <div class="label">Methodology</div>
     <div class="body">
-      <p>Universe: 120 US-listed software / SaaS names with market capitalization above $1B as of 18 May 2026. Source data: Seeking Alpha export including spot price, daily change, factor grades (Valuation / Growth / Profitability / EPS Revision / Momentum), valuation multiples, margins, ownership, and short interest.</p>
-      <p>Statistical method: Spearman rank correlation between each numeric feature and today's percentage change. Letter grades mapped to ordinal scale (A+ = 6, A = 5.5, ... F = 0). Bucket means / medians computed by grade letter; tier means by market-cap bin.</p>
+      <p>Universe: 118 US-listed software / SaaS names as of 18 May 2026 (RAMP excluded as a +27.34% / 18.16× rel-vol outlier on M&A speculation — it skewed every correlation, regression line, and sextile in which it appeared). Source: Seeking Alpha export including spot price, daily change, factor grades (Valuation / Growth / Profitability / EPS Revision / Momentum), valuation multiples, margins, ownership, short interest, multi-horizon performance (1W / 3M / 6M / YTD), analyst ratings (SA Quant / Wall Street / SA Analyst), revenue and EBITDA YoY, EPS and revenue surprise, volume, 52-week range, and industry classification.</p>
+      <p>Statistical method: Spearman rank correlation between each numeric feature and today's percentage change. Letter grades mapped to ordinal scale (A+ = 6, A = 5.5, ... F = 0). 31 features tested; Section II splits results into a "Signal" tab (|ρ| &gt; 0.05) and a "Noise" tab (|ρ| ≤ 0.05). Derived features: Relative Volume = Volume / Avg.Vol; 52W Position = (Price − 52W Low) / (52W High − 52W Low). 6M sextiles computed via <code>pd.qcut</code>.</p>
       <p>Composite ranking is heuristic and discretionary — coefficients chosen to overweight factors with significant univariate correlation in today's session, with regularization penalties for valuation extremes and exhaustion. Not a backtested model. Not investment advice.</p>
     </div>
   </div>
 </footer>
 
 <script>
-const DATA = {"summary":{"n":120,"mean":2.658166666666667,"median":2.8,"std":4.277439739878438,"pct_up":82.5,"min":-14.02,"max":27.34,"mean_5d":-3.527094017094017},"hist":{"edges":[-15.0,-14.0,-13.0,-12.0,-11.0,-10.0,-9.0,-8.0,-7.0,-6.0,-5.0,-4.0,-3.0,-2.0,-1.0,0.0,1.0,2.0,3.0,4.0,5.0,6.0,7.0,8.0,9.0,10.0,11.0,12.0,13.0,14.0,15.0],"counts":[1,0,0,0,1,0,1,0,0,0,0,3,5,3,6,11,15,19,18,15,6,5,2,6,1,0,1,0,0,0]},"correlations":[{"label":"Momentum Grade","rho":-0.4645744522487684,"p":1.0987428167104783e-05,"n":82,"sig":true},{"label":"Institutional %","rho":0.31968461306175644,"p":0.0003720061067801076,"n":120,"sig":true},{"label":"Short Interest","rho":0.25898643736093563,"p":0.022044959783761295,"n":78,"sig":true},{"label":"Profit Margin","rho":0.2462117859208206,"p":0.00671319723454459,"n":120,"sig":true},{"label":"EPS Revision Grade","rho":0.1540811300476428,"p":0.1669369985024365,"n":82,"sig":false},{"label":"Profitability Grade","rho":-0.09441084746368102,"p":0.39884347529167913,"n":82,"sig":false},{"label":"EPS Surprise","rho":0.08688607595694646,"p":0.4208580704985815,"n":88,"sig":false},{"label":"5-Day Prior Return","rho":0.07258224651662915,"p":0.43674928879464436,"n":117,"sig":false},{"label":"Growth Grade","rho":0.06400863716082734,"p":0.5677889186518031,"n":82,"sig":false},{"label":"Return on Equity","rho":-0.06303695389252409,"p":0.5110062858222383,"n":111,"sig":false},{"label":"PEG FWD","rho":-0.05169267958882849,"p":0.6874257883192743,"n":63,"sig":false},{"label":"EPS Growth (FWD)","rho":0.01901425563325195,"p":0.8636947619882992,"n":84,"sig":false},{"label":"Debt/FCF","rho":0.01827176188600053,"p":0.842983550966733,"n":120,"sig":false},{"label":"FCF Margin","rho":0.013134490999252353,"p":0.8872584281457638,"n":119,"sig":false},{"label":"Market Cap","rho":0.0072176905475517745,"p":0.93763772079254,"n":120,"sig":false},{"label":"Valuation Grade","rho":-0.006902710072877391,"p":0.9509229322847037,"n":82,"sig":false},{"label":"Price/CF","rho":0.001484430691660047,"p":0.9874938953333673,"n":114,"sig":false},{"label":"P/E FWD","rho":-0.0010390753990999983,"p":0.9923340262155891,"n":88,"sig":false}],"scatters":[{"label":"Momentum Grade","points":[{"x":3.0,"y":27.34,"sym":"RAMP"},{"x":3.0,"y":11.63,"sym":"ZETA"},{"x":0.0,"y":9.39,"sym":"BL"},{"x":1.0,"y":8.84,"sym":"QLYS"},{"x":0.5,"y":8.78,"sym":"NOW"},{"x":0.5,"y":8.47,"sym":"ZS"},{"x":0.0,"y":8.43,"sym":"MNDY"},{"x":1.0,"y":8.07,"sym":"SAIL"},{"x":0.5,"y":8.04,"sym":"APPN"},{"x":2.0,"y":7.58,"sym":"TENB"},{"x":1.0,"y":7.58,"sym":"FICO"},{"x":1.0,"y":6.84,"sym":"TTAN"},{"x":0.5,"y":6.54,"sym":"ESTC"},{"x":0.5,"y":6.04,"sym":"GTLB"},{"x":0.0,"y":5.81,"sym":"ASAN"},{"x":1.0,"y":5.34,"sym":"GWRE"},{"x":0.0,"y":5.11,"sym":"HUBS"},{"x":0.5,"y":5.08,"sym":"WK"},{"x":1.5,"y":4.98,"sym":"OTEX"},{"x":0.5,"y":4.96,"sym":"PRGS"},{"x":2.0,"y":4.65,"sym":"DSGX"},{"x":0.5,"y":4.63,"sym":"CCC"},{"x":2.0,"y":4.46,"sym":"BOX"},{"x":2.0,"y":4.35,"sym":"GEN"},{"x":2.5,"y":4.33,"sym":"DBX"},{"x":0.5,"y":4.25,"sym":"AGYS"},{"x":4.0,"y":4.17,"sym":"CRWD"},{"x":1.5,"y":4.1,"sym":"MANH"},{"x":1.0,"y":4.09,"sym":"APPF"},{"x":3.0,"y":4.03,"sym":"S"},{"x":2.0,"y":3.88,"sym":"DT"},{"x":1.5,"y":3.87,"sym":"BSY"},{"x":0.5,"y":3.81,"sym":"QTWO"},{"x":0.5,"y":3.65,"sym":"SPSC"},{"x":2.0,"y":3.6,"sym":"PATH"},{"x":2.0,"y":3.55,"sym":"IOT"},{"x":1.5,"y":3.44,"sym":"CRM"},{"x":2.0,"y":3.4,"sym":"BRZE"},{"x":1.5,"y":3.25,"sym":"ADBE"},{"x":1.0,"y":3.19,"sym":"VERX"},{"x":1.5,"y":3.15,"sym":"ROP"},{"x":0.5,"y":3.1,"sym":"WDAY"},{"x":4.5,"y":3.07,"sym":"BB"},{"x":2.0,"y":3.07,"sym":"ALRM"},{"x":1.0,"y":3.03,"sym":"SAP"},{"x":4.5,"y":3.03,"sym":"FTNT"},{"x":1.0,"y":2.95,"sym":"NICE"},{"x":2.0,"y":2.9,"sym":"ADSK"},{"x":1.5,"y":2.85,"sym":"TYL"},{"x":1.5,"y":2.75,"sym":"DOCU"},{"x":2.5,"y":2.74,"sym":"ACIW"},{"x":4.0,"y":2.65,"sym":"FROG"},{"x":0.5,"y":2.62,"sym":"CHKP"},{"x":1.0,"y":2.59,"sym":"INTU"},{"x":1.5,"y":2.54,"sym":"CXM"},{"x":2.0,"y":2.4,"sym":"NTNX"},{"x":1.0,"y":2.26,"sym":"TEAM"},{"x":2.0,"y":2.13,"sym":"VRNS"},{"x":1.5,"y":2.01,"sym":"AVPT"},{"x":2.0,"y":1.96,"sym":"CVLT"},{"x":4.0,"y":1.94,"sym":"PANW"},{"x":2.5,"y":1.9,"sym":"RBRK"},{"x":0.0,"y":1.6,"sym":"KVYO"},{"x":1.5,"y":1.52,"sym":"PTC"},{"x":2.5,"y":1.5,"sym":"KARO"},{"x":2.0,"y":1.36,"sym":"LSPD"},{"x":3.0,"y":1.32,"sym":"TMSNY"},{"x":0.5,"y":1.31,"sym":"PEGA"},{"x":2.0,"y":1.0,"sym":"FRSH"},{"x":1.0,"y":0.94,"sym":"NCNO"},{"x":5.0,"y":0.49,"sym":"YOU"},{"x":4.5,"y":0.4,"sym":"DDOG"},{"x":3.5,"y":-0.04,"sym":"RDWR"},{"x":2.0,"y":-0.04,"sym":"DASTY"},{"x":0.5,"y":-0.57,"sym":"INTA"},{"x":4.0,"y":-0.9,"sym":"RNG"},{"x":3.5,"y":-1.29,"sym":"ZM"},{"x":3.5,"y":-1.72,"sym":"APP"},{"x":3.0,"y":-2.36,"sym":"FIVN"},{"x":2.5,"y":-2.71,"sym":"TUYA"},{"x":3.5,"y":-3.08,"sym":"TDC"},{"x":2.0,"y":-3.87,"sym":"BILL"}],"line":{"x":[0.0,5.0],"y":[5.11811617806732,0.8840228013029288]}},{"label":"Institutional Percent (%)","points":[{"x":96.17,"y":27.34,"sym":"RAMP"},{"x":73.13,"y":11.63,"sym":"ZETA"},{"x":80.51,"y":9.39,"sym":"BL"},{"x":99.34,"y":8.84,"sym":"QLYS"},{"x":86.55,"y":8.78,"sym":"NOW"},{"x":55.74,"y":8.47,"sym":"ZS"},{"x":72.18,"y":8.43,"sym":"MNDY"},{"x":15.73,"y":8.07,"sym":"SAIL"},{"x":47.75,"y":8.04,"sym":"APPN"},{"x":98.84,"y":7.58,"sym":"TENB"},{"x":94.1,"y":7.58,"sym":"FICO"},{"x":29.06,"y":6.89,"sym":"TMVWY"},{"x":79.47,"y":6.84,"sym":"TTAN"},{"x":80.63,"y":6.54,"sym":"ESTC"},{"x":30.2,"y":6.28,"sym":"FIG"},{"x":85.39,"y":6.04,"sym":"GTLB"},{"x":42.5,"y":5.81,"sym":"ASAN"},{"x":90.71,"y":5.34,"sym":"GWRE"},{"x":86.55,"y":5.25,"sym":"NOWS:CA"},{"x":96.37,"y":5.11,"sym":"HUBS"},{"x":19.91,"y":5.09,"sym":"RKUSF"},{"x":88.67,"y":5.08,"sym":"WK"},{"x":98.3,"y":4.98,"sym":"OTEX"},{"x":98.9,"y":4.96,"sym":"PRGS"},{"x":88.8,"y":4.69,"sym":"INTU:CA"},{"x":92.84,"y":4.65,"sym":"DSGX"},{"x":92.77,"y":4.63,"sym":"CCC"},{"x":84.0,"y":4.61,"sym":"ADBE:CA"},{"x":96.82,"y":4.46,"sym":"BOX"},{"x":42.5,"y":4.41,"sym":"SAPGF"},{"x":78.9,"y":4.35,"sym":"GEN"},{"x":68.76,"y":4.33,"sym":"DBX"},{"x":95.12,"y":4.25,"sym":"AGYS"},{"x":72.88,"y":4.17,"sym":"CRWD"},{"x":99.04,"y":4.1,"sym":"MANH"},{"x":61.23,"y":4.09,"sym":"APPF"},{"x":84.29,"y":4.03,"sym":"S"},{"x":99.3,"y":3.88,"sym":"DT"},{"x":94.18,"y":3.88,"sym":"CRM:CA"},{"x":50.27,"y":3.87,"sym":"BSY"},{"x":98.58,"y":3.81,"sym":"QTWO"},{"x":98.75,"y":3.65,"sym":"SPSC"},{"x":68.43,"y":3.6,"sym":"PATH"},{"x":65.39,"y":3.55,"sym":"IOT"},{"x":94.18,"y":3.44,"sym":"CRM"},{"x":81.48,"y":3.4,"sym":"BRZE"},{"x":84.0,"y":3.25,"sym":"ADBE"},{"x":47.71,"y":3.19,"sym":"VERX"},{"x":99.46,"y":3.15,"sym":"ROP"},{"x":38.37,"y":3.13,"sym":"CSU:CA"},{"x":81.53,"y":3.1,"sym":"WDAY"},{"x":52.0,"y":3.07,"sym":"BB"},{"x":95.14,"y":3.07,"sym":"ALRM"},{"x":42.5,"y":3.03,"sym":"SAP"},{"x":71.25,"y":3.03,"sym":"FTNT"},{"x":78.16,"y":2.95,"sym":"NICE"},{"x":93.34,"y":2.9,"sym":"ADSK"},{"x":81.89,"y":2.89,"sym":"SGPYY"},{"x":42.33,"y":2.86,"sym":"CLCMF"},{"x":93.92,"y":2.85,"sym":"TYL"},{"x":94.06,"y":2.75,"sym":"DOCU"},{"x":98.86,"y":2.74,"sym":"ACIW"},{"x":88.1,"y":2.65,"sym":"FROG"},{"x":76.22,"y":2.62,"sym":"CHKP"},{"x":88.8,"y":2.59,"sym":"INTU"},{"x":55.11,"y":2.54,"sym":"CXM"},{"x":90.21,"y":2.4,"sym":"NTNX"},{"x":45.64,"y":2.32,"sym":"THNOF"},{"x":18.07,"y":2.31,"sym":"TOI:CA"},{"x":81.89,"y":2.27,"sym":"SGGEF"},{"x":64.22,"y":2.26,"sym":"TEAM"},{"x":96.93,"y":2.13,"sym":"VRNS"},{"x":84.0,"y":2.06,"sym":"ZADB:CA"},{"x":54.07,"y":2.01,"sym":"AVPT"},{"x":99.3,"y":1.96,"sym":"CVLT"},{"x":77.75,"y":1.94,"sym":"PANW"},{"x":65.55,"y":1.9,"sym":"RBRK"},{"x":38.37,"y":1.89,"sym":"CNSWF"},{"x":51.82,"y":1.6,"sym":"KVYO"},{"x":99.54,"y":1.52,"sym":"PTC"},{"x":7.33,"y":1.5,"sym":"KARO"},{"x":98.3,"y":1.4,"sym":"OTEX:CA"},{"x":59.23,"y":1.36,"sym":"LSPD"},{"x":42.39,"y":1.34,"sym":"NTSK"},{"x":29.06,"y":1.33,"sym":"TMVWF"},{"x":54.8,"y":1.32,"sym":"TMSNY"},{"x":55.02,"y":1.31,"sym":"PEGA"},{"x":44.88,"y":1.08,"sym":"VIA"},{"x":72.81,"y":1.0,"sym":"FRSH"},{"x":87.71,"y":0.94,"sym":"NCNO"},{"x":78.16,"y":0.88,"sym":"NCSYF"},{"x":41.28,"y":0.87,"sym":"KXS:CA"},{"x":92.84,"y":0.83,"sym":"DSG:CA"},{"x":59.23,"y":0.74,"sym":"LSPD:CA"},{"x":88.77,"y":0.49,"sym":"YOU"},{"x":52.0,"y":0.47,"sym":"BB:CA"},{"x":80.97,"y":0.4,"sym":"DDOG"},{"x":38.37,"y":0.37,"sym":"CNSWY"},{"x":24.13,"y":0.27,"sym":"NEMTF"},{"x":83.34,"y":0.0,"sym":"CORZR"},{"x":71.4,"y":-0.04,"sym":"RDWR"},{"x":26.26,"y":-0.04,"sym":"DASTY"},{"x":41.28,"y":-0.24,"sym":"KXSCF"},{"x":55.2,"y":-0.42,"sym":"STRF"},{"x":66.99,"y":-0.57,"sym":"INTA"},{"x":90.38,"y":-0.9,"sym":"RNG"},{"x":72.23,"y":-1.29,"sym":"ZM"},{"x":65.72,"y":-1.72,"sym":"APP"},{"x":15.3,"y":-1.89,"sym":"SNTMF"},{"x":89.04,"y":-2.36,"sym":"FIVN"},{"x":11.55,"y":-2.71,"sym":"TUYA"},{"x":28.85,"y":-2.81,"sym":"HRZRF"},{"x":18.07,"y":-2.84,"sym":"TOITF"},{"x":80.11,"y":-2.88,"sym":"CLSKW"},{"x":90.07,"y":-3.08,"sym":"TDC"},{"x":54.8,"y":-3.32,"sym":"TMNSF"},{"x":90.14,"y":-3.87,"sym":"BILL"},{"x":31.47,"y":-8.99,"sym":"WIGBY"},{"x":24.13,"y":-10.07,"sym":"NEMKY"},{"x":31.47,"y":-14.02,"sym":"WTCHF"}],"line":{"x":[7.33,99.54],"y":[-0.556820691085099,4.256525375781118]}},{"label":"Short Interest (%)","points":[{"x":5.69,"y":27.34,"sym":"RAMP"},{"x":12.13,"y":11.63,"sym":"ZETA"},{"x":11.08,"y":9.39,"sym":"BL"},{"x":13.38,"y":8.84,"sym":"QLYS"},{"x":4.77,"y":8.78,"sym":"NOW"},{"x":6.33,"y":8.47,"sym":"ZS"},{"x":13.52,"y":8.43,"sym":"MNDY"},{"x":2.46,"y":8.07,"sym":"SAIL"},{"x":14.65,"y":8.04,"sym":"APPN"},{"x":12.88,"y":7.58,"sym":"TENB"},{"x":6.74,"y":7.58,"sym":"FICO"},{"x":7.67,"y":6.84,"sym":"TTAN"},{"x":5.14,"y":6.54,"sym":"ESTC"},{"x":13.05,"y":6.28,"sym":"FIG"},{"x":10.52,"y":6.04,"sym":"GTLB"},{"x":18.15,"y":5.81,"sym":"ASAN"},{"x":6.71,"y":5.34,"sym":"GWRE"},{"x":8.41,"y":5.11,"sym":"HUBS"},{"x":8.35,"y":5.08,"sym":"WK"},{"x":5.9,"y":4.98,"sym":"OTEX"},{"x":10.19,"y":4.96,"sym":"PRGS"},{"x":6.13,"y":4.63,"sym":"CCC"},{"x":9.61,"y":4.46,"sym":"BOX"},{"x":4.21,"y":4.35,"sym":"GEN"},{"x":15.93,"y":4.33,"sym":"DBX"},{"x":3.77,"y":4.25,"sym":"AGYS"},{"x":2.93,"y":4.17,"sym":"CRWD"},{"x":3.99,"y":4.1,"sym":"MANH"},{"x":10.46,"y":4.09,"sym":"APPF"},{"x":7.18,"y":4.03,"sym":"S"},{"x":3.81,"y":3.88,"sym":"DT"},{"x":7.07,"y":3.87,"sym":"BSY"},{"x":4.55,"y":3.81,"sym":"QTWO"},{"x":7.21,"y":3.65,"sym":"SPSC"},{"x":25.06,"y":3.6,"sym":"PATH"},{"x":9.63,"y":3.55,"sym":"IOT"},{"x":8.51,"y":3.44,"sym":"CRM"},{"x":12.92,"y":3.4,"sym":"BRZE"},{"x":4.3,"y":3.25,"sym":"ADBE"},{"x":10.45,"y":3.19,"sym":"VERX"},{"x":3.86,"y":3.15,"sym":"ROP"},{"x":12.83,"y":3.1,"sym":"WDAY"},{"x":5.07,"y":3.07,"sym":"ALRM"},{"x":2.61,"y":3.03,"sym":"FTNT"},{"x":2.45,"y":2.9,"sym":"ADSK"},{"x":3.72,"y":2.85,"sym":"TYL"},{"x":8.27,"y":2.75,"sym":"DOCU"},{"x":4.21,"y":2.74,"sym":"ACIW"},{"x":4.27,"y":2.65,"sym":"FROG"},{"x":3.99,"y":2.62,"sym":"CHKP"},{"x":3.64,"y":2.59,"sym":"INTU"},{"x":13.84,"y":2.54,"sym":"CXM"},{"x":4.76,"y":2.4,"sym":"NTNX"},{"x":9.57,"y":2.26,"sym":"TEAM"},{"x":7.53,"y":2.13,"sym":"VRNS"},{"x":4.97,"y":2.01,"sym":"AVPT"},{"x":5.29,"y":1.96,"sym":"CVLT"},{"x":3.11,"y":1.94,"sym":"PANW"},{"x":7.98,"y":1.9,"sym":"RBRK"},{"x":11.32,"y":1.6,"sym":"KVYO"},{"x":3.36,"y":1.52,"sym":"PTC"},{"x":0.32,"y":1.5,"sym":"KARO"},{"x":3.01,"y":1.34,"sym":"NTSK"},{"x":6.04,"y":1.31,"sym":"PEGA"},{"x":5.56,"y":1.08,"sym":"VIA"},{"x":7.28,"y":1.0,"sym":"FRSH"},{"x":11.85,"y":0.94,"sym":"NCNO"},{"x":9.44,"y":0.49,"sym":"YOU"},{"x":4.66,"y":0.4,"sym":"DDOG"},{"x":2.38,"y":-0.04,"sym":"RDWR"},{"x":5.86,"y":-0.57,"sym":"INTA"},{"x":12.03,"y":-0.9,"sym":"RNG"},{"x":2.44,"y":-1.29,"sym":"ZM"},{"x":3.65,"y":-1.72,"sym":"APP"},{"x":8.71,"y":-2.36,"sym":"FIVN"},{"x":0.51,"y":-2.71,"sym":"TUYA"},{"x":15.79,"y":-3.08,"sym":"TDC"},{"x":13.3,"y":-3.87,"sym":"BILL"}],"line":{"x":[0.32,25.06],"y":[2.923364530520373,5.544580752999538]}},{"label":"EPS Revision Grade","points":[{"x":2.0,"y":27.34,"sym":"RAMP"},{"x":3.0,"y":11.63,"sym":"ZETA"},{"x":4.0,"y":9.39,"sym":"BL"},{"x":4.5,"y":8.84,"sym":"QLYS"},{"x":1.5,"y":8.78,"sym":"NOW"},{"x":4.5,"y":8.47,"sym":"ZS"},{"x":4.0,"y":8.43,"sym":"MNDY"},{"x":2.5,"y":8.07,"sym":"SAIL"},{"x":5.5,"y":8.04,"sym":"APPN"},{"x":5.0,"y":7.58,"sym":"TENB"},{"x":4.0,"y":7.58,"sym":"FICO"},{"x":4.5,"y":6.84,"sym":"TTAN"},{"x":6.0,"y":6.54,"sym":"ESTC"},{"x":0.0,"y":6.04,"sym":"GTLB"},{"x":2.5,"y":5.81,"sym":"ASAN"},{"x":5.5,"y":5.34,"sym":"GWRE"},{"x":6.0,"y":5.11,"sym":"HUBS"},{"x":6.0,"y":5.08,"sym":"WK"},{"x":5.5,"y":4.98,"sym":"OTEX"},{"x":5.0,"y":4.96,"sym":"PRGS"},{"x":5.0,"y":4.65,"sym":"DSGX"},{"x":3.5,"y":4.63,"sym":"CCC"},{"x":4.0,"y":4.46,"sym":"BOX"},{"x":2.5,"y":4.35,"sym":"GEN"},{"x":3.0,"y":4.33,"sym":"DBX"},{"x":2.0,"y":4.25,"sym":"AGYS"},{"x":3.0,"y":4.17,"sym":"CRWD"},{"x":5.5,"y":4.1,"sym":"MANH"},{"x":5.0,"y":4.09,"sym":"APPF"},{"x":3.5,"y":4.03,"sym":"S"},{"x":3.5,"y":3.88,"sym":"DT"},{"x":3.0,"y":3.87,"sym":"BSY"},{"x":2.0,"y":3.81,"sym":"QTWO"},{"x":5.5,"y":3.65,"sym":"SPSC"},{"x":3.5,"y":3.6,"sym":"PATH"},{"x":4.5,"y":3.55,"sym":"IOT"},{"x":3.0,"y":3.44,"sym":"CRM"},{"x":2.0,"y":3.4,"sym":"BRZE"},{"x":3.0,"y":3.25,"sym":"ADBE"},{"x":4.5,"y":3.19,"sym":"VERX"},{"x":6.0,"y":3.15,"sym":"ROP"},{"x":1.5,"y":3.1,"sym":"WDAY"},{"x":3.5,"y":3.07,"sym":"BB"},{"x":3.5,"y":3.07,"sym":"ALRM"},{"x":1.5,"y":3.03,"sym":"SAP"},{"x":6.0,"y":3.03,"sym":"FTNT"},{"x":2.5,"y":2.95,"sym":"NICE"},{"x":4.5,"y":2.9,"sym":"ADSK"},{"x":4.5,"y":2.85,"sym":"TYL"},{"x":5.0,"y":2.75,"sym":"DOCU"},{"x":1.5,"y":2.74,"sym":"ACIW"},{"x":6.0,"y":2.65,"sym":"FROG"},{"x":2.0,"y":2.62,"sym":"CHKP"},{"x":2.5,"y":2.59,"sym":"INTU"},{"x":2.0,"y":2.54,"sym":"CXM"},{"x":3.5,"y":2.4,"sym":"NTNX"},{"x":4.5,"y":2.26,"sym":"TEAM"},{"x":5.5,"y":2.13,"sym":"VRNS"},{"x":3.0,"y":2.01,"sym":"AVPT"},{"x":5.0,"y":1.96,"sym":"CVLT"},{"x":1.0,"y":1.94,"sym":"PANW"},{"x":3.5,"y":1.9,"sym":"RBRK"},{"x":3.5,"y":1.6,"sym":"KVYO"},{"x":2.0,"y":1.52,"sym":"PTC"},{"x":3.0,"y":1.5,"sym":"KARO"},{"x":2.5,"y":1.36,"sym":"LSPD"},{"x":5.5,"y":1.32,"sym":"TMSNY"},{"x":2.5,"y":1.31,"sym":"PEGA"},{"x":3.5,"y":1.0,"sym":"FRSH"},{"x":6.0,"y":0.94,"sym":"NCNO"},{"x":6.0,"y":0.49,"sym":"YOU"},{"x":4.0,"y":0.4,"sym":"DDOG"},{"x":0.0,"y":-0.04,"sym":"RDWR"},{"x":1.5,"y":-0.04,"sym":"DASTY"},{"x":3.5,"y":-0.57,"sym":"INTA"},{"x":4.0,"y":-0.9,"sym":"RNG"},{"x":1.0,"y":-1.29,"sym":"ZM"},{"x":3.5,"y":-1.72,"sym":"APP"},{"x":3.5,"y":-2.36,"sym":"FIVN"},{"x":0.5,"y":-2.71,"sym":"TUYA"},{"x":3.5,"y":-3.08,"sym":"TDC"},{"x":5.0,"y":-3.87,"sym":"BILL"}],"line":{"x":[0.0,6.0],"y":[3.2477914323624186,3.850448916408669]}}],"mom_buckets":[{"grade":"A-","mean":0.49,"median":0.49,"n":1},{"grade":"B+","mean":2.1666666666666665,"median":3.03,"n":3},{"grade":"B","mean":1.9649999999999999,"median":2.295,"n":4},{"grade":"B-","mean":-1.5325,"median":-1.505,"n":4},{"grade":"C+","mean":8.392,"median":4.03,"n":5},{"grade":"C","mean":1.552,"median":1.9,"n":5},{"grade":"C-","mean":2.7282352941176473,"median":3.07,"n":17},{"grade":"D+","mean":3.132727272727273,"median":3.15,"n":11},{"grade":"D","mean":4.643333333333333,"median":3.6399999999999997,"n":12},{"grade":"D-","mean":4.714,"median":4.63,"n":15},{"grade":"F","mean":6.068,"median":5.81,"n":5}],"eps_buckets":[{"grade":"A+","mean":3.3737500000000002,"median":3.09,"n":8},{"grade":"A","mean":4.222857142857142,"median":4.1,"n":7},{"grade":"A-","mean":3.1599999999999997,"median":4.09,"n":7},{"grade":"B+","mean":4.862500000000001,"median":3.37,"n":8},{"grade":"B","mean":4.8933333333333335,"median":6.02,"n":6},{"grade":"B-","mean":1.5321428571428573,"median":2.15,"n":14},{"grade":"C+","mean":4.275,"median":3.6550000000000002,"n":8},{"grade":"C","mean":3.7771428571428562,"median":2.95,"n":7},{"grade":"C-","mean":6.497142857142856,"median":3.4,"n":7},{"grade":"D+","mean":3.522,"median":3.03,"n":5},{"grade":"D","mean":0.32499999999999996,"median":0.32499999999999996,"n":2},{"grade":"D-","mean":-2.71,"median":-2.71,"n":1},{"grade":"F","mean":3.0,"median":3.0,"n":2}],"tiers":[{"tier":"Small","mean":3.301458333333333,"median":2.64,"n":48},{"tier":"Mid","mean":1.7181818181818185,"median":2.635,"n":44},{"tier":"Large","mean":2.887333333333333,"median":2.9,"n":15},{"tier":"Mega","mean":3.2000000000000006,"median":3.44,"n":13}],"top10":[{"sym":"QLYS","score":6.139070938130087,"change":8.84,"d5":-4.52,"price":97.98,"mcap":"$3.17B","mom_grade":"D","eps_rev_grade":"B+","prof_grade":"A","val_grade":"B","gro_grade":"D-","pmargin":83.18,"inst":99.34,"short":13.38,"pe":11.89},{"sym":"PRGS","score":6.1109844262314486,"change":4.96,"d5":-6.9,"price":29.19,"mcap":"$1.17B","mom_grade":"D-","eps_rev_grade":"A-","prof_grade":"A-","val_grade":"A-","gro_grade":"F","pmargin":85.25,"inst":98.9,"short":10.19,"pe":4.65},{"sym":"HUBS","score":5.877778540518999,"change":5.11,"d5":0.53,"price":208.51,"mcap":"$10.2B","mom_grade":"F","eps_rev_grade":"A+","prof_grade":"B+","val_grade":"B-","gro_grade":"B","pmargin":83.66,"inst":96.37,"short":8.41,"pe":15.13},{"sym":"WK","score":4.676176404561814,"change":5.08,"d5":-7.58,"price":49.81,"mcap":"$2.66B","mom_grade":"D-","eps_rev_grade":"A+","prof_grade":"B-","val_grade":"C-","gro_grade":"A-","pmargin":79.4,"inst":88.67,"short":8.35,"pe":16.28},{"sym":"TENB","score":4.647815029143805,"change":7.58,"d5":-1.56,"price":23.12,"mcap":"$2.37B","mom_grade":"C-","eps_rev_grade":"A-","prof_grade":"B+","val_grade":"C-","gro_grade":"D+","pmargin":78.17,"inst":98.84,"short":12.88,"pe":10.98},{"sym":"FICO","score":4.618391942958785,"change":7.58,"d5":-2.43,"price":1181.82,"mcap":"$25.5B","mom_grade":"D","eps_rev_grade":"B","prof_grade":"A+","val_grade":"C-","gro_grade":"B+","pmargin":84.16,"inst":94.1,"short":6.74,"pe":25.45},{"sym":"ROP","score":4.423063966453319,"change":3.15,"d5":-6.53,"price":331.01,"mcap":"$32.4B","mom_grade":"D+","eps_rev_grade":"A+","prof_grade":"A","val_grade":"D+","gro_grade":"F","pmargin":69.4,"inst":99.46,"short":3.86,"pe":14.62},{"sym":"OTEX","score":4.385361686232826,"change":4.98,"d5":-8.25,"price":23.81,"mcap":"$5.50B","mom_grade":"D+","eps_rev_grade":"A","prof_grade":"B+","val_grade":"A","gro_grade":"F","pmargin":76.49,"inst":98.3,"short":5.9,"pe":5.35},{"sym":"DOCU","score":4.353052605777464,"change":2.75,"d5":-0.4,"price":49.02,"mcap":"$9.27B","mom_grade":"D+","eps_rev_grade":"A-","prof_grade":"A","val_grade":"B","gro_grade":"D","pmargin":79.58,"inst":94.06,"short":8.27,"pe":10.75},{"sym":"MNDY","score":4.231951781219146,"change":8.43,"d5":-0.14,"price":78.04,"mcap":"$3.65B","mom_grade":"F","eps_rev_grade":"B","prof_grade":"B+","val_grade":"C","gro_grade":"D","pmargin":89.05,"inst":72.18,"short":13.52,"pe":16.17}],"top_up":[{"sym":"RAMP","ch":27.34,"d5":-2.37,"mc":"$1.87B"},{"sym":"ZETA","ch":11.63,"d5":0.29,"mc":"$4.28B"},{"sym":"BL","ch":9.39,"d5":-11.03,"mc":"$1.60B"},{"sym":"QLYS","ch":8.84,"d5":-4.52,"mc":"$3.17B"},{"sym":"NOW","ch":8.78,"d5":4.27,"mc":"$98.0B"},{"sym":"ZS","ch":8.47,"d5":5.86,"mc":"$25.9B"},{"sym":"MNDY","ch":8.43,"d5":-0.14,"mc":"$3.65B"},{"sym":"SAIL","ch":8.07,"d5":10.38,"mc":"$7.66B"}],"top_dn":[{"sym":"WTCHF","ch":-14.02,"d5":-14.02,"mc":"$9.06B"},{"sym":"NEMKY","ch":-10.07,"d5":-6.47,"mc":"$8.05B"},{"sym":"WIGBY","ch":-8.99,"d5":null,"mc":"$9.06B"},{"sym":"BILL","ch":-3.87,"d5":-4.21,"mc":"$3.99B"},{"sym":"TMNSF","ch":-3.32,"d5":-3.32,"mc":"$6.11B"}]};
+const DATA = {"summary":{"n":118,"mean":2.7423728813559323,"median":2.885,"std":3.634227054976277,"pct_up":84.7457627118644,"min":-14.02,"max":13.8,"mean_1w":-4.407350427350428,"median_6m":-27.075,"median_ytd":-27.91},"hist":{"edges":[-15.0,-14.0,-13.0,-12.0,-11.0,-10.0,-9.0,-8.0,-7.0,-6.0,-5.0,-4.0,-3.0,-2.0,-1.0,0.0,1.0,2.0,3.0,4.0,5.0,6.0,7.0,8.0,9.0,10.0,11.0,12.0,13.0,14.0,15.0],"counts":[1,0,0,0,0,0,1,0,0,0,2,3,2,2,7,8,16,19,22,13,6,4,2,7,1,0,1,0,1,0]},"correlations":[{"label":"Momentum Grade","cat":"grade","rho":-0.49161745654562194,"p":2.374696624549869e-07,"n":99,"sig":true},{"label":"6M Prior Return","cat":"momentum","rho":-0.4090198769629033,"p":5.1490913213544305e-06,"n":116,"sig":true},{"label":"Relative Volume","cat":"technical","rho":0.3399551888319123,"p":0.00016564421601303393,"n":118,"sig":true},{"label":"YTD Prior Return","cat":"momentum","rho":-0.3104911493984304,"p":0.0007324322185525129,"n":115,"sig":true},{"label":"3M Prior Return","cat":"momentum","rho":-0.29047517449650107,"p":0.0015608483588564264,"n":116,"sig":true},{"label":"EPS Revision Grade","cat":"grade","rho":0.22011450965322266,"p":0.028580737201321982,"n":99,"sig":true},{"label":"Institutional %","cat":"ownership","rho":0.2127947087280349,"p":0.02069524524173906,"n":118,"sig":true},{"label":"Profit Margin","cat":"fundamental","rho":0.1930568769305531,"p":0.03621038113970333,"n":118,"sig":true},{"label":"Short Interest","cat":"ownership","rho":0.1737126343369051,"p":0.09404649131258015,"n":94,"sig":false},{"label":"EPS Surprise","cat":"fundamental","rho":0.13901928986793285,"p":0.15929887770650417,"n":104,"sig":false},{"label":"Revenue YoY","cat":"fundamental","rho":0.1379350644644371,"p":0.1363458243139972,"n":118,"sig":false},{"label":"Price","cat":"size","rho":0.13704848703987046,"p":0.13890740330099946,"n":118,"sig":false},{"label":"Wall Street Rating","cat":"rating","rho":-0.11547551271056541,"p":0.23401553586410784,"n":108,"sig":false},{"label":"Valuation Grade","cat":"grade","rho":-0.11541128252906321,"p":0.2553085807990624,"n":99,"sig":false},{"label":"52W Range Position","cat":"technical","rho":-0.11198781662289045,"p":0.22729692566596388,"n":118,"sig":false},{"label":"P/E FWD","cat":"valuation","rho":0.10638009127213396,"p":0.2872525883279876,"n":102,"sig":false},{"label":"Return on Equity","cat":"fundamental","rho":-0.09627288589119404,"p":0.31706360418182455,"n":110,"sig":false},{"label":"Price/CF","cat":"valuation","rho":0.08114282011194907,"p":0.39076177116917815,"n":114,"sig":false},{"label":"Market Cap","cat":"size","rho":0.07136961587253136,"p":0.4424874199049441,"n":118,"sig":false},{"label":"SA Analyst Rating","cat":"rating","rho":0.05981039357518395,"p":0.5444611507143192,"n":105,"sig":false},{"label":"SA Quant Ranking","cat":"rating","rho":0.048250889795559734,"p":0.6353077840760768,"n":99,"sig":false},{"label":"SA Quant Rating","cat":"rating","rho":-0.046968554010955024,"p":0.6443316712156799,"n":99,"sig":false},{"label":"Revenue Surprise","cat":"fundamental","rho":0.04254345374164277,"p":0.6531161876089708,"n":114,"sig":false},{"label":"EPS Growth (FWD)","cat":"fundamental","rho":0.03859478009799471,"p":0.711888264568679,"n":94,"sig":false},{"label":"PEG FWD","cat":"valuation","rho":0.025177917552712765,"p":0.8372946215580865,"n":69,"sig":false},{"label":"FCF Margin","cat":"fundamental","rho":0.02504651939974146,"p":0.7877597858646476,"n":118,"sig":false},{"label":"Growth Grade","cat":"grade","rho":0.02444071422839372,"p":0.8102299184984056,"n":99,"sig":false},{"label":"1W Prior Return","cat":"momentum","rho":-0.023697170763914723,"p":0.7997986901277233,"n":117,"sig":false},{"label":"Profitability Grade","cat":"grade","rho":-0.023447316627338753,"p":0.8178069277053113,"n":99,"sig":false},{"label":"EBITDA YoY","cat":"fundamental","rho":-0.02226406675146298,"p":0.8426232277359941,"n":82,"sig":false},{"label":"Debt/FCF","cat":"valuation","rho":-0.01745031153863386,"p":0.8512252830686238,"n":118,"sig":false}],"scatters":[{"label":"Momentum Grade","points":[{"x":3.0,"y":11.63,"sym":"ZETA"},{"x":0.0,"y":9.39,"sym":"BL"},{"x":0.0,"y":8.97,"sym":"BLND"},{"x":1.0,"y":8.84,"sym":"QLYS"},{"x":0.5,"y":8.78,"sym":"NOW"},{"x":0.5,"y":8.47,"sym":"ZS"},{"x":0.0,"y":8.43,"sym":"MNDY"},{"x":1.0,"y":8.07,"sym":"SAIL"},{"x":0.5,"y":8.04,"sym":"APPN"},{"x":2.0,"y":7.58,"sym":"TENB"},{"x":1.0,"y":7.58,"sym":"FICO"},{"x":1.0,"y":6.84,"sym":"TTAN"},{"x":0.5,"y":6.54,"sym":"ESTC"},{"x":0.5,"y":6.04,"sym":"GTLB"},{"x":0.0,"y":5.9,"sym":"NABL"},{"x":0.0,"y":5.81,"sym":"ASAN"},{"x":1.0,"y":5.34,"sym":"GWRE"},{"x":2.5,"y":5.33,"sym":"RDVT"},{"x":0.0,"y":5.11,"sym":"HUBS"},{"x":0.5,"y":5.08,"sym":"WK"},{"x":1.5,"y":4.98,"sym":"OTEX"},{"x":0.5,"y":4.96,"sym":"PRGS"},{"x":2.0,"y":4.65,"sym":"DSGX"},{"x":0.5,"y":4.63,"sym":"CCC"},{"x":2.0,"y":4.46,"sym":"BOX"},{"x":2.5,"y":4.33,"sym":"DBX"},{"x":0.5,"y":4.25,"sym":"AGYS"},{"x":0.5,"y":4.24,"sym":"SPT"},{"x":4.0,"y":4.17,"sym":"CRWD"},{"x":1.5,"y":4.1,"sym":"MANH"},{"x":1.0,"y":4.09,"sym":"APPF"},{"x":3.0,"y":4.03,"sym":"S"},{"x":2.0,"y":3.88,"sym":"DT"},{"x":1.5,"y":3.87,"sym":"BSY"},{"x":0.5,"y":3.81,"sym":"QTWO"},{"x":2.0,"y":3.8,"sym":"GEN"},{"x":0.5,"y":3.65,"sym":"SPSC"},{"x":2.0,"y":3.6,"sym":"PATH"},{"x":3.5,"y":3.58,"sym":"CGNT"},{"x":2.0,"y":3.55,"sym":"IOT"},{"x":0.0,"y":3.54,"sym":"RPD"},{"x":1.0,"y":3.5,"sym":"IIIV"},{"x":1.5,"y":3.44,"sym":"CRM"},{"x":2.0,"y":3.4,"sym":"BRZE"},{"x":1.5,"y":3.25,"sym":"ADBE"},{"x":1.0,"y":3.19,"sym":"VERX"},{"x":1.5,"y":3.15,"sym":"ROP"},{"x":0.5,"y":3.1,"sym":"WDAY"},{"x":4.5,"y":3.07,"sym":"BB"},{"x":2.0,"y":3.07,"sym":"ALRM"},{"x":1.0,"y":3.03,"sym":"SAP"},{"x":1.5,"y":3.03,"sym":"WEAV"},{"x":4.5,"y":3.03,"sym":"FTNT"},{"x":1.0,"y":2.95,"sym":"NICE"},{"x":2.0,"y":2.9,"sym":"ADSK"},{"x":4.5,"y":2.87,"sym":"OOMA"},{"x":1.5,"y":2.85,"sym":"TYL"},{"x":1.5,"y":2.75,"sym":"DOCU"},{"x":2.5,"y":2.74,"sym":"ACIW"},{"x":0.5,"y":2.66,"sym":"PD"},{"x":4.0,"y":2.65,"sym":"FROG"},{"x":0.5,"y":2.62,"sym":"CHKP"},{"x":1.0,"y":2.59,"sym":"INTU"},{"x":1.5,"y":2.54,"sym":"CXM"},{"x":2.0,"y":2.4,"sym":"NTNX"},{"x":1.0,"y":2.26,"sym":"TEAM"},{"x":2.0,"y":2.13,"sym":"VRNS"},{"x":1.5,"y":2.01,"sym":"AVPT"},{"x":3.0,"y":1.99,"sym":"DSP"},{"x":2.0,"y":1.96,"sym":"CVLT"},{"x":4.0,"y":1.94,"sym":"PANW"},{"x":2.5,"y":1.9,"sym":"RBRK"},{"x":0.0,"y":1.6,"sym":"KVYO"},{"x":1.5,"y":1.52,"sym":"PTC"},{"x":2.5,"y":1.5,"sym":"KARO"},{"x":2.0,"y":1.36,"sym":"LSPD"},{"x":3.0,"y":1.32,"sym":"TMSNY"},{"x":0.5,"y":1.31,"sym":"PEGA"},{"x":3.5,"y":1.27,"sym":"EGHT"},{"x":2.0,"y":1.0,"sym":"FRSH"},{"x":1.0,"y":0.94,"sym":"NCNO"},{"x":2.5,"y":0.65,"sym":"OSPN"},{"x":1.5,"y":0.52,"sym":"DCBO"},{"x":5.0,"y":0.49,"sym":"YOU"},{"x":4.5,"y":0.4,"sym":"DDOG"},{"x":3.5,"y":-0.04,"sym":"RDWR"},{"x":2.0,"y":-0.04,"sym":"DASTY"},{"x":0.5,"y":-0.57,"sym":"INTA"},{"x":4.0,"y":-0.9,"sym":"RNG"},{"x":4.0,"y":-0.91,"sym":"MITK"},{"x":3.5,"y":-1.29,"sym":"ZM"},{"x":3.5,"y":-1.72,"sym":"APP"},{"x":3.0,"y":-2.36,"sym":"FIVN"},{"x":2.5,"y":-2.71,"sym":"TUYA"},{"x":3.5,"y":-3.08,"sym":"TDC"},{"x":2.0,"y":-3.87,"sym":"BILL"},{"x":6.0,"y":-3.98,"sym":"DGXX"},{"x":2.5,"y":-4.03,"sym":"APPS"},{"x":0.0,"y":-4.76,"sym":"PAR"}],"line":{"x":[0.0,6.0],"y":[4.950431940892297,-1.301660130718954]}},{"label":"6M Prior Return (%)","points":[{"x":-44.04,"y":13.8,"sym":"LIFX"},{"x":-6.78,"y":11.63,"sym":"ZETA"},{"x":-50.16,"y":9.39,"sym":"BL"},{"x":-51.67,"y":8.97,"sym":"BLND"},{"x":-37.3,"y":8.84,"sym":"QLYS"},{"x":-44.1,"y":8.78,"sym":"NOW"},{"x":-46.22,"y":8.47,"sym":"ZS"},{"x":-55.17,"y":8.43,"sym":"MNDY"},{"x":-32.23,"y":8.07,"sym":"SAIL"},{"x":-54.86,"y":8.04,"sym":"APPN"},{"x":-20.35,"y":7.58,"sym":"TENB"},{"x":-36.91,"y":7.58,"sym":"FICO"},{"x":-34.5,"y":6.84,"sym":"TTAN"},{"x":-44.29,"y":6.54,"sym":"ESTC"},{"x":-40.51,"y":6.28,"sym":"FIG"},{"x":-46.63,"y":6.04,"sym":"GTLB"},{"x":-54.86,"y":5.9,"sym":"NABL"},{"x":-51.18,"y":5.81,"sym":"ASAN"},{"x":-41.51,"y":5.34,"sym":"GWRE"},{"x":-19.68,"y":5.33,"sym":"RDVT"},{"x":-49.95,"y":5.11,"sym":"HUBS"},{"x":-47.93,"y":5.08,"sym":"WK"},{"x":-32.66,"y":4.98,"sym":"OTEX"},{"x":-33.82,"y":4.96,"sym":"PRGS"},{"x":-18.79,"y":4.65,"sym":"DSGX"},{"x":-41.38,"y":4.63,"sym":"CCC"},{"x":-22.93,"y":4.46,"sym":"BOX"},{"x":-31.71,"y":4.41,"sym":"SAPGF"},{"x":-11.66,"y":4.33,"sym":"DBX"},{"x":-48.0,"y":4.25,"sym":"AGYS"},{"x":-37.81,"y":4.24,"sym":"SPT"},{"x":10.52,"y":4.17,"sym":"CRWD"},{"x":-26.32,"y":4.1,"sym":"MANH"},{"x":-38.82,"y":4.09,"sym":"APPF"},{"x":0.42,"y":4.03,"sym":"S"},{"x":-18.1,"y":3.88,"sym":"DT"},{"x":-25.71,"y":3.87,"sym":"BSY"},{"x":-37.67,"y":3.81,"sym":"QTWO"},{"x":-12.17,"y":3.8,"sym":"GEN"},{"x":-37.25,"y":3.65,"sym":"SPSC"},{"x":-26.8,"y":3.6,"sym":"PATH"},{"x":15.58,"y":3.58,"sym":"CGNT"},{"x":-21.82,"y":3.55,"sym":"IOT"},{"x":-53.67,"y":3.54,"sym":"RPD"},{"x":-34.56,"y":3.5,"sym":"IIIV"},{"x":-28.79,"y":3.44,"sym":"CRM"},{"x":-27.38,"y":3.4,"sym":"BRZE"},{"x":-25.22,"y":3.25,"sym":"ADBE"},{"x":-36.29,"y":3.19,"sym":"VERX"},{"x":-28.61,"y":3.15,"sym":"ROP"},{"x":-21.86,"y":3.13,"sym":"CSU:CA"},{"x":-45.84,"y":3.1,"sym":"WDAY"},{"x":43.62,"y":3.07,"sym":"BB"},{"x":-15.47,"y":3.07,"sym":"ALRM"},{"x":-30.83,"y":3.03,"sym":"SAP"},{"x":-13.73,"y":3.03,"sym":"WEAV"},{"x":49.17,"y":3.03,"sym":"FTNT"},{"x":-32.7,"y":2.95,"sym":"NICE"},{"x":-20.97,"y":2.9,"sym":"ADSK"},{"x":65.67,"y":2.87,"sym":"OOMA"},{"x":-25.56,"y":2.86,"sym":"CVO:CA"},{"x":-33.31,"y":2.85,"sym":"TYL"},{"x":-29.59,"y":2.75,"sym":"DOCU"},{"x":-11.3,"y":2.74,"sym":"ACIW"},{"x":-56.15,"y":2.66,"sym":"PD"},{"x":11.96,"y":2.65,"sym":"FROG"},{"x":-37.21,"y":2.62,"sym":"CHKP"},{"x":-40.67,"y":2.59,"sym":"INTU"},{"x":-29.81,"y":2.54,"sym":"CXM"},{"x":-29.69,"y":2.4,"sym":"NTNX"},{"x":-27.13,"y":2.31,"sym":"TOI:CA"},{"x":-42.38,"y":2.26,"sym":"TEAM"},{"x":-16.36,"y":2.13,"sym":"VRNS"},{"x":-23.73,"y":2.01,"sym":"AVPT"},{"x":1.93,"y":1.99,"sym":"DSP"},{"x":-18.43,"y":1.96,"sym":"CVLT"},{"x":18.31,"y":1.94,"sym":"PANW"},{"x":-10.87,"y":1.9,"sym":"RBRK"},{"x":-20.35,"y":1.89,"sym":"CNSWF"},{"x":-49.74,"y":1.6,"sym":"KVYO"},{"x":-20.99,"y":1.52,"sym":"PTC"},{"x":2.22,"y":1.5,"sym":"KARO"},{"x":-34.1,"y":1.4,"sym":"OTEX:CA"},{"x":-27.02,"y":1.36,"sym":"LSPD"},{"x":-43.53,"y":1.34,"sym":"NTSK"},{"x":-1.81,"y":1.32,"sym":"TMSNY"},{"x":-40.7,"y":1.31,"sym":"PEGA"},{"x":21.03,"y":1.27,"sym":"EGHT"},{"x":-66.38,"y":1.08,"sym":"VIA"},{"x":-26.01,"y":1.0,"sym":"FRSH"},{"x":-41.34,"y":0.94,"sym":"NCNO"},{"x":-20.37,"y":0.83,"sym":"DSG:CA"},{"x":-28.23,"y":0.74,"sym":"LSPD:CA"},{"x":-3.24,"y":0.65,"sym":"OSPN"},{"x":-22.32,"y":0.52,"sym":"DCBO"},{"x":60.68,"y":0.49,"sym":"YOU"},{"x":12.42,"y":0.4,"sym":"DDOG"},{"x":-5.3,"y":0.37,"sym":"CNSWY"},{"x":20.0,"y":-0.04,"sym":"RDWR"},{"x":-16.61,"y":-0.04,"sym":"DASTY"},{"x":-18.63,"y":-0.24,"sym":"KXSCF"},{"x":-56.54,"y":-0.5,"sym":"SDRMF"},{"x":-51.27,"y":-0.57,"sym":"INTA"},{"x":50.59,"y":-0.9,"sym":"RNG"},{"x":58.97,"y":-0.91,"sym":"MITK"},{"x":18.93,"y":-1.29,"sym":"ZM"},{"x":-10.17,"y":-1.72,"sym":"APP"},{"x":6.76,"y":-2.36,"sym":"FIVN"},{"x":6.25,"y":-2.71,"sym":"TUYA"},{"x":24.12,"y":-3.08,"sym":"TDC"},{"x":-20.42,"y":-3.87,"sym":"BILL"},{"x":134.89,"y":-3.98,"sym":"DGXX"},{"x":-16.44,"y":-4.03,"sym":"APPS"},{"x":-62.21,"y":-4.76,"sym":"PAR"},{"x":-32.19,"y":-8.99,"sym":"WIGBY"},{"x":-37.33,"y":-14.02,"sym":"WTCHF"}],"line":{"x":[-66.38,134.89],"y":[4.491435967283763,-3.2026872694726674]}},{"label":"Relative Volume (\u00d7 avg)","points":[{"x":0.0016220151695282331,"y":13.8,"sym":"LIFX"},{"x":2.1570320161491616,"y":11.63,"sym":"ZETA"},{"x":2.7613754161326214,"y":9.39,"sym":"BL"},{"x":1.560173368640791,"y":8.97,"sym":"BLND"},{"x":1.2805332397029245,"y":8.84,"sym":"QLYS"},{"x":2.3018757049994387,"y":8.78,"sym":"NOW"},{"x":1.987649457471319,"y":8.47,"sym":"ZS"},{"x":1.537225796930263,"y":8.43,"sym":"MNDY"},{"x":1.9471020899524694,"y":8.07,"sym":"SAIL"},{"x":1.2137690944833968,"y":8.04,"sym":"APPN"},{"x":1.2912211034253125,"y":7.58,"sym":"TENB"},{"x":1.1517898565501432,"y":7.58,"sym":"FICO"},{"x":1.3494693240128102,"y":6.84,"sym":"TTAN"},{"x":1.025410617559863,"y":6.54,"sym":"ESTC"},{"x":2.1606144617483083,"y":6.28,"sym":"FIG"},{"x":0.9708744812656731,"y":6.04,"sym":"GTLB"},{"x":1.6333298103524756,"y":5.9,"sym":"NABL"},{"x":1.0286727859260312,"y":5.81,"sym":"ASAN"},{"x":1.3566003931978083,"y":5.34,"sym":"GWRE"},{"x":1.3783699155562121,"y":5.33,"sym":"RDVT"},{"x":1.2120003546854814,"y":5.11,"sym":"HUBS"},{"x":0.8365705231335128,"y":5.08,"sym":"WK"},{"x":1.0022904878147987,"y":4.98,"sym":"OTEX"},{"x":0.7365626593318382,"y":4.96,"sym":"PRGS"},{"x":0.6594575249969521,"y":4.65,"sym":"DSGX"},{"x":0.8710192329810261,"y":4.63,"sym":"CCC"},{"x":1.1235766974274564,"y":4.46,"sym":"BOX"},{"x":0.05312138040804367,"y":4.41,"sym":"SAPGF"},{"x":1.5428757568053135,"y":4.33,"sym":"DBX"},{"x":2.6993356289855095,"y":4.25,"sym":"AGYS"},{"x":0.5899872648389841,"y":4.24,"sym":"SPT"},{"x":1.1804440612394351,"y":4.17,"sym":"CRWD"},{"x":0.7987841356095103,"y":4.1,"sym":"MANH"},{"x":0.550819581329447,"y":4.09,"sym":"APPF"},{"x":1.034334140961091,"y":4.03,"sym":"S"},{"x":0.9901824883883046,"y":3.88,"sym":"DT"},{"x":1.1421378981062793,"y":3.87,"sym":"BSY"},{"x":0.8040508785419691,"y":3.81,"sym":"QTWO"},{"x":1.090465148298352,"y":3.8,"sym":"GEN"},{"x":0.6457144036894192,"y":3.65,"sym":"SPSC"},{"x":0.8842878339134691,"y":3.6,"sym":"PATH"},{"x":0.9927786199780352,"y":3.58,"sym":"CGNT"},{"x":0.8447972239838644,"y":3.55,"sym":"IOT"},{"x":1.0197246772760356,"y":3.54,"sym":"RPD"},{"x":1.8313246618261723,"y":3.5,"sym":"IIIV"},{"x":1.019805438811409,"y":3.44,"sym":"CRM"},{"x":0.6932141891702999,"y":3.4,"sym":"BRZE"},{"x":1.0031115728995397,"y":3.25,"sym":"ADBE"},{"x":0.7293689929182994,"y":3.19,"sym":"VERX"},{"x":0.8014403273180974,"y":3.15,"sym":"ROP"},{"x":0.7082738128456176,"y":3.13,"sym":"CSU:CA"},{"x":0.8527695777860128,"y":3.1,"sym":"WDAY"},{"x":1.6617128207538654,"y":3.07,"sym":"BB"},{"x":0.9193412250651631,"y":3.07,"sym":"ALRM"},{"x":0.942869186529216,"y":3.03,"sym":"SAP"},{"x":0.5452609518470387,"y":3.03,"sym":"WEAV"},{"x":0.9091893580225108,"y":3.03,"sym":"FTNT"},{"x":0.9803771924526952,"y":2.95,"sym":"NICE"},{"x":0.8888734650027551,"y":2.9,"sym":"ADSK"},{"x":1.1758393761401174,"y":2.87,"sym":"OOMA"},{"x":0.45539531685398366,"y":2.86,"sym":"CVO:CA"},{"x":1.6949814961622705,"y":2.85,"sym":"TYL"},{"x":0.7130342065988848,"y":2.75,"sym":"DOCU"},{"x":1.1345557169758438,"y":2.74,"sym":"ACIW"},{"x":0.6448558325825096,"y":2.66,"sym":"PD"},{"x":0.49102284718158573,"y":2.65,"sym":"FROG"},{"x":1.1378900279363493,"y":2.62,"sym":"CHKP"},{"x":0.7309776071282769,"y":2.59,"sym":"INTU"},{"x":1.0670686141621089,"y":2.54,"sym":"CXM"},{"x":1.1045206234206124,"y":2.4,"sym":"NTNX"},{"x":0.44012147352669334,"y":2.32,"sym":"THNOF"},{"x":0.5747726703452541,"y":2.31,"sym":"TOI:CA"},{"x":0.7303442462393883,"y":2.26,"sym":"TEAM"},{"x":0.6437477745124311,"y":2.13,"sym":"VRNS"},{"x":0.18162994714568537,"y":2.06,"sym":"ZADB:CA"},{"x":1.4223946511925738,"y":2.01,"sym":"AVPT"},{"x":1.0949119775566185,"y":1.99,"sym":"DSP"},{"x":0.7608068170307517,"y":1.96,"sym":"CVLT"},{"x":0.9513264145389674,"y":1.94,"sym":"PANW"},{"x":0.7689439385852997,"y":1.9,"sym":"RBRK"},{"x":0.35603625796270283,"y":1.89,"sym":"CNSWF"},{"x":0.958547847189636,"y":1.6,"sym":"KVYO"},{"x":0.888660916817385,"y":1.52,"sym":"PTC"},{"x":0.9718216306740209,"y":1.5,"sym":"KARO"},{"x":1.724693865193457,"y":1.4,"sym":"OTEX:CA"},{"x":0.754245969807984,"y":1.36,"sym":"LSPD"},{"x":0.7604420238287353,"y":1.34,"sym":"NTSK"},{"x":0.32705472562465154,"y":1.32,"sym":"TMSNY"},{"x":0.8589371506919115,"y":1.31,"sym":"PEGA"},{"x":1.0787859999155822,"y":1.27,"sym":"EGHT"},{"x":0.6680306762844459,"y":1.08,"sym":"VIA"},{"x":1.4954486189847789,"y":1.0,"sym":"FRSH"},{"x":1.3134243933854963,"y":0.94,"sym":"NCNO"},{"x":0.7053806032297097,"y":0.83,"sym":"DSG:CA"},{"x":0.7245367177991567,"y":0.74,"sym":"LSPD:CA"},{"x":0.6610909716177399,"y":0.65,"sym":"OSPN"},{"x":0.38369445748921815,"y":0.52,"sym":"DCBO"},{"x":0.8796872766841447,"y":0.49,"sym":"YOU"},{"x":1.0053735003854192,"y":0.4,"sym":"DDOG"},{"x":1.619278712350104,"y":0.37,"sym":"CNSWY"},{"x":0.49877782848021973,"y":-0.04,"sym":"RDWR"},{"x":0.2595162061132319,"y":-0.04,"sym":"DASTY"},{"x":0.07842342646584266,"y":-0.24,"sym":"KXSCF"},{"x":0.4465066873073938,"y":-0.5,"sym":"SDRMF"},{"x":1.1947327692174958,"y":-0.57,"sym":"INTA"},{"x":0.863212677207454,"y":-0.9,"sym":"RNG"},{"x":0.9017270493326219,"y":-0.91,"sym":"MITK"},{"x":1.3048611278592213,"y":-1.29,"sym":"ZM"},{"x":0.9037529038493747,"y":-1.72,"sym":"APP"},{"x":1.1495857473123263,"y":-2.36,"sym":"FIVN"},{"x":0.5393659392002841,"y":-2.71,"sym":"TUYA"},{"x":1.1537081210089821,"y":-3.08,"sym":"TDC"},{"x":1.2227306826455926,"y":-3.87,"sym":"BILL"},{"x":1.8420730256328075,"y":-3.98,"sym":"DGXX"},{"x":0.7730093688874433,"y":-4.03,"sym":"APPS"},{"x":0.7604172252291438,"y":-4.76,"sym":"PAR"},{"x":0.1447199157993217,"y":-8.99,"sym":"WIGBY"},{"x":0.8752808331871749,"y":-14.02,"sym":"WTCHF"}],"line":{"x":[0.0016220151695282331,2.7613754161326214],"y":[0.28902310479947035,7.021875079591759]}},{"label":"YTD Prior Return (%)","points":[{"x":-15.53,"y":11.63,"sym":"ZETA"},{"x":-50.71,"y":9.39,"sym":"BL"},{"x":-52.3,"y":8.97,"sym":"BLND"},{"x":-32.26,"y":8.84,"sym":"QLYS"},{"x":-37.94,"y":8.78,"sym":"NOW"},{"x":-28.4,"y":8.47,"sym":"ZS"},{"x":-51.23,"y":8.43,"sym":"MNDY"},{"x":-33.27,"y":8.07,"sym":"SAIL"},{"x":-44.86,"y":8.04,"sym":"APPN"},{"x":-8.67,"y":7.58,"sym":"TENB"},{"x":-35.02,"y":7.58,"sym":"FICO"},{"x":-45.05,"y":6.84,"sym":"TTAN"},{"x":-32.93,"y":6.54,"sym":"ESTC"},{"x":-38.67,"y":6.28,"sym":"FIG"},{"x":-36.96,"y":6.04,"sym":"GTLB"},{"x":-54.68,"y":5.9,"sym":"NABL"},{"x":-54.78,"y":5.81,"sym":"ASAN"},{"x":-35.26,"y":5.34,"sym":"GWRE"},{"x":-17.59,"y":5.33,"sym":"RDVT"},{"x":-50.57,"y":5.11,"sym":"HUBS"},{"x":-45.04,"y":5.08,"sym":"WK"},{"x":-30.39,"y":4.98,"sym":"OTEX"},{"x":-35.27,"y":4.96,"sym":"PRGS"},{"x":-22.77,"y":4.65,"sym":"DSGX"},{"x":-45.66,"y":4.63,"sym":"CCC"},{"x":-17.52,"y":4.46,"sym":"BOX"},{"x":-31.22,"y":4.41,"sym":"SAPGF"},{"x":-3.53,"y":4.33,"sym":"DBX"},{"x":-43.34,"y":4.25,"sym":"AGYS"},{"x":-44.54,"y":4.24,"sym":"SPT"},{"x":26.73,"y":4.17,"sym":"CRWD"},{"x":-24.23,"y":4.1,"sym":"MANH"},{"x":-34.79,"y":4.09,"sym":"APPF"},{"x":12.4,"y":4.03,"sym":"S"},{"x":-11.49,"y":3.88,"sym":"DT"},{"x":-15.97,"y":3.87,"sym":"BSY"},{"x":-37.42,"y":3.81,"sym":"QTWO"},{"x":-13.76,"y":3.8,"sym":"GEN"},{"x":-42.59,"y":3.65,"sym":"SPSC"},{"x":-37.34,"y":3.6,"sym":"PATH"},{"x":4.15,"y":3.58,"sym":"CGNT"},{"x":-16.61,"y":3.55,"sym":"IOT"},{"x":-57.24,"y":3.54,"sym":"RPD"},{"x":-25.05,"y":3.5,"sym":"IIIV"},{"x":-34.5,"y":3.44,"sym":"CRM"},{"x":-39.14,"y":3.4,"sym":"BRZE"},{"x":-29.26,"y":3.25,"sym":"ADBE"},{"x":-35.65,"y":3.19,"sym":"VERX"},{"x":-27.91,"y":3.15,"sym":"ROP"},{"x":-20.87,"y":3.13,"sym":"CSU:CA"},{"x":-41.8,"y":3.1,"sym":"WDAY"},{"x":63.32,"y":3.07,"sym":"BB"},{"x":-16.66,"y":3.07,"sym":"ALRM"},{"x":-30.23,"y":3.03,"sym":"SAP"},{"x":-30.43,"y":3.03,"sym":"WEAV"},{"x":54.62,"y":3.03,"sym":"FTNT"},{"x":-20.59,"y":2.95,"sym":"NICE"},{"x":-20.06,"y":2.9,"sym":"ADSK"},{"x":60.44,"y":2.87,"sym":"OOMA"},{"x":-34.89,"y":2.86,"sym":"CVO:CA"},{"x":-31.29,"y":2.85,"sym":"TYL"},{"x":-30.25,"y":2.75,"sym":"DOCU"},{"x":-12.86,"y":2.74,"sym":"ACIW"},{"x":-48.36,"y":2.66,"sym":"PD"},{"x":5.92,"y":2.65,"sym":"FROG"},{"x":-33.16,"y":2.62,"sym":"CHKP"},{"x":-40.67,"y":2.59,"sym":"INTU"},{"x":-34.32,"y":2.54,"sym":"CXM"},{"x":-10.35,"y":2.4,"sym":"NTNX"},{"x":-26.13,"y":2.31,"sym":"TOI:CA"},{"x":-46.06,"y":2.26,"sym":"TEAM"},{"x":-14.09,"y":2.13,"sym":"VRNS"},{"x":-28.51,"y":2.01,"sym":"AVPT"},{"x":-12.38,"y":1.99,"sym":"DSP"},{"x":-17.12,"y":1.96,"sym":"CVLT"},{"x":31.83,"y":1.94,"sym":"PANW"},{"x":-16.62,"y":1.9,"sym":"RBRK"},{"x":-20.82,"y":1.89,"sym":"CNSWF"},{"x":-55.71,"y":1.6,"sym":"KVYO"},{"x":-18.54,"y":1.52,"sym":"PTC"},{"x":1.19,"y":1.5,"sym":"KARO"},{"x":-30.36,"y":1.4,"sym":"OTEX:CA"},{"x":-26.9,"y":1.36,"sym":"LSPD"},{"x":-36.03,"y":1.34,"sym":"NTSK"},{"x":-8.93,"y":1.32,"sym":"TMSNY"},{"x":-43.55,"y":1.31,"sym":"PEGA"},{"x":19.8,"y":1.27,"sym":"EGHT"},{"x":-49.16,"y":1.08,"sym":"VIA"},{"x":-26.86,"y":1.0,"sym":"FRSH"},{"x":-41.61,"y":0.94,"sym":"NCNO"},{"x":-22.63,"y":0.83,"sym":"DSG:CA"},{"x":-26.45,"y":0.74,"sym":"LSPD:CA"},{"x":-4.52,"y":0.65,"sym":"OSPN"},{"x":-22.39,"y":0.52,"sym":"DCBO"},{"x":67.87,"y":0.49,"sym":"YOU"},{"x":52.94,"y":0.4,"sym":"DDOG"},{"x":-40.81,"y":0.37,"sym":"CNSWY"},{"x":16.06,"y":-0.04,"sym":"RDWR"},{"x":-17.26,"y":-0.04,"sym":"DASTY"},{"x":-21.57,"y":-0.24,"sym":"KXSCF"},{"x":-45.08,"y":-0.5,"sym":"SDRMF"},{"x":-54.19,"y":-0.57,"sym":"INTA"},{"x":42.14,"y":-0.9,"sym":"RNG"},{"x":35.17,"y":-0.91,"sym":"MITK"},{"x":16.07,"y":-1.29,"sym":"ZM"},{"x":-25.65,"y":-1.72,"sym":"APP"},{"x":7.93,"y":-2.36,"sym":"FIVN"},{"x":4.74,"y":-2.71,"sym":"TUYA"},{"x":11.07,"y":-3.08,"sym":"TDC"},{"x":-26.53,"y":-3.87,"sym":"BILL"},{"x":195.69,"y":-3.98,"sym":"DGXX"},{"x":-15.6,"y":-4.03,"sym":"APPS"},{"x":-59.48,"y":-4.76,"sym":"PAR"},{"x":-40.58,"y":-8.99,"sym":"WIGBY"},{"x":-40.0,"y":-14.02,"sym":"WTCHF"}],"line":{"x":[-59.48,195.69],"y":[3.733036980771457,-3.180149560848821]}}],"mom_buckets":[{"grade":"A+","mean":-3.98,"median":-3.98,"n":1},{"grade":"A-","mean":0.49,"median":0.49,"n":1},{"grade":"B+","mean":2.3425,"median":2.95,"n":4},{"grade":"B","mean":1.39,"median":1.94,"n":5},{"grade":"B-","mean":-0.2133333333333334,"median":-0.665,"n":6},{"grade":"C+","mean":3.322,"median":1.99,"n":5},{"grade":"C","mean":1.21375,"median":1.7,"n":8},{"grade":"C-","mean":2.695882352941177,"median":3.07,"n":17},{"grade":"D+","mean":2.923846153846154,"median":3.03,"n":13},{"grade":"D","mean":4.5553846153846145,"median":3.5,"n":13},{"grade":"D-","mean":4.56529411764706,"median":4.25,"n":17},{"grade":"F","mean":4.887777777777778,"median":5.81,"n":9}],"eps_buckets":[{"grade":"A+","mean":3.3737500000000002,"median":3.09,"n":8},{"grade":"A","mean":4.222857142857142,"median":4.1,"n":7},{"grade":"A-","mean":3.386666666666666,"median":4.09,"n":9},{"grade":"B+","mean":4.720000000000001,"median":3.55,"n":9},{"grade":"B","mean":4.0675,"median":3.56,"n":8},{"grade":"B-","mean":1.3693333333333333,"median":1.9,"n":15},{"grade":"C+","mean":4.073636363636363,"median":3.5,"n":11},{"grade":"C","mean":3.698571428571428,"median":2.95,"n":7},{"grade":"C-","mean":2.102222222222222,"median":2.62,"n":9},{"grade":"D+","mean":4.081428571428572,"median":3.03,"n":7},{"grade":"D","mean":0.32499999999999996,"median":0.32499999999999996,"n":2},{"grade":"D-","mean":-3.735,"median":-3.735,"n":2},{"grade":"F","mean":1.7140000000000004,"median":0.65,"n":5}],"perf_buckets":[{"bin":0,"label":"-66% to -44%","mean":4.409000000000001,"n":20},{"bin":1,"label":"-44% to -36%","mean":3.751052631578947,"n":19},{"bin":2,"label":"-35% to -27%","mean":2.880526315789474,"n":19},{"bin":3,"label":"-27% to -20%","mean":2.6257894736842107,"n":19},{"bin":4,"label":"-19% to 0%","mean":2.2873684210526317,"n":19},{"bin":5,"label":"2% to 135%","mean":0.5844999999999999,"n":20}],"tiers":[{"tier":"SubB","mean":1.8365000000000002,"median":2.76,"n":20},{"tier":"Small","mean":3.178048780487805,"median":2.74,"n":41},{"tier":"Mid","mean":2.637352941176471,"median":3.25,"n":34},{"tier":"Large","mean":3.123571428571428,"median":2.965,"n":14},{"tier":"Mega","mean":2.5744444444444445,"median":3.03,"n":9}],"industries":[{"name":"Application Software","mean":2.383152173913043,"median":2.8,"n":92},{"name":"Systems Software","mean":4.013461538461538,"median":3.5700000000000003,"n":26}],"top10":[{"sym":"QLYS","score":6.674610139523249,"change":8.84,"w1":-4.52,"m3":-14.19,"m6":-37.3,"ytd":-32.26,"relvol":1.2805332397029245,"price":97.98,"mcap":"$3.17B","mom_grade":"D","eps_rev_grade":"B+","prof_grade":"A","val_grade":"B","gro_grade":"D-","pmargin":83.18,"inst":99.34,"short":13.38,"pe":11.89,"industry":"Systems Software"},{"sym":"HUBS","score":6.599577088519823,"change":5.11,"w1":0.53,"m3":-18.65,"m6":-49.95,"ytd":-50.57,"relvol":1.2120003546854814,"price":208.51,"mcap":"$10.2B","mom_grade":"F","eps_rev_grade":"A+","prof_grade":"B+","val_grade":"B-","gro_grade":"B","pmargin":83.66,"inst":96.37,"short":8.41,"pe":15.13,"industry":"Application Software"},{"sym":"BL","score":6.254086108350407,"change":9.39,"w1":-11.03,"m3":-29.42,"m6":-50.16,"ytd":-50.71,"relvol":2.7613754161326214,"price":29.81,"mcap":"$1.60B","mom_grade":"F","eps_rev_grade":"B","prof_grade":"B","val_grade":"B-","gro_grade":"D","pmargin":75.38,"inst":80.51,"short":11.08,"pe":11.04,"industry":"Application Software"},{"sym":"MNDY","score":5.835833428168336,"change":8.43,"w1":-0.14,"m3":-0.57,"m6":-55.17,"ytd":-51.23,"relvol":1.537225796930263,"price":78.04,"mcap":"$3.65B","mom_grade":"F","eps_rev_grade":"B","prof_grade":"B+","val_grade":"C","gro_grade":"D","pmargin":89.05,"inst":72.18,"short":13.52,"pe":16.17,"industry":"Systems Software"},{"sym":"PRGS","score":5.686619317176199,"change":4.96,"w1":-6.9,"m3":-23.87,"m6":-33.82,"ytd":-35.27,"relvol":0.7365626593318382,"price":29.19,"mcap":"$1.17B","mom_grade":"D-","eps_rev_grade":"A-","prof_grade":"A-","val_grade":"A-","gro_grade":"F","pmargin":85.25,"inst":98.9,"short":10.19,"pe":4.65,"industry":"Systems Software"},{"sym":"FICO","score":5.176400000703044,"change":7.58,"w1":-2.43,"m3":-18.3,"m6":-36.91,"ytd":-35.02,"relvol":1.1517898565501432,"price":1181.82,"mcap":"$25.5B","mom_grade":"D","eps_rev_grade":"B","prof_grade":"A+","val_grade":"C-","gro_grade":"B+","pmargin":84.16,"inst":94.1,"short":6.74,"pe":25.45,"industry":"Application Software"},{"sym":"PD","score":5.1079935775704985,"change":2.66,"w1":-7.13,"m3":-2.45,"m6":-56.15,"ytd":-48.36,"relvol":0.6448558325825096,"price":6.95,"mcap":"$519M","mom_grade":"D-","eps_rev_grade":"B","prof_grade":"A","val_grade":"A","gro_grade":"F","pmargin":85.03,"inst":92.36,"short":11.0,"pe":5.35,"industry":"Application Software"},{"sym":"TENB","score":5.004018356459852,"change":7.58,"w1":-1.56,"m3":-4.7,"m6":-20.35,"ytd":-8.67,"relvol":1.2912211034253125,"price":23.12,"mcap":"$2.37B","mom_grade":"C-","eps_rev_grade":"A-","prof_grade":"B+","val_grade":"C-","gro_grade":"D+","pmargin":78.17,"inst":98.84,"short":12.88,"pe":10.98,"industry":"Systems Software"},{"sym":"WK","score":4.871711044141335,"change":5.08,"w1":-7.58,"m3":-23.46,"m6":-47.93,"ytd":-45.04,"relvol":0.8365705231335128,"price":49.81,"mcap":"$2.66B","mom_grade":"D-","eps_rev_grade":"A+","prof_grade":"B-","val_grade":"C-","gro_grade":"A-","pmargin":79.4,"inst":88.67,"short":8.35,"pe":16.28,"industry":"Application Software"},{"sym":"ESTC","score":4.4820669373080015,"change":6.54,"w1":-3.16,"m3":-17.82,"m6":-44.29,"ytd":-32.93,"relvol":1.025410617559863,"price":53.91,"mcap":"$5.24B","mom_grade":"D-","eps_rev_grade":"A+","prof_grade":"B","val_grade":"C","gro_grade":"B","pmargin":76.07,"inst":80.63,"short":5.14,"pe":19.99,"industry":"Application Software"}],"top_up":[{"sym":"LIFX","ch":13.8,"w1":-37.71,"mc":"$3.20B"},{"sym":"ZETA","ch":11.63,"w1":0.29,"mc":"$4.28B"},{"sym":"BL","ch":9.39,"w1":-11.03,"mc":"$1.60B"},{"sym":"BLND","ch":8.97,"w1":5.07,"mc":"$351M"},{"sym":"QLYS","ch":8.84,"w1":-4.52,"mc":"$3.17B"},{"sym":"NOW","ch":8.78,"w1":4.27,"mc":"$98.0B"},{"sym":"ZS","ch":8.47,"w1":5.86,"mc":"$25.9B"},{"sym":"MNDY","ch":8.43,"w1":-0.14,"mc":"$3.65B"}],"top_dn":[{"sym":"WTCHF","ch":-14.02,"w1":-14.02,"mc":"$9.06B"},{"sym":"WIGBY","ch":-8.99,"w1":null,"mc":"$9.06B"},{"sym":"PAR","ch":-4.76,"w1":2.08,"mc":"$606M"},{"sym":"APPS","ch":-4.03,"w1":4.46,"mc":"$506M"},{"sym":"DGXX","ch":-3.98,"w1":13.73,"mc":"$531M"}]};
 
 const PALETTE = {
   coal1: '#0E0E0F', coal2: '#16161A', coal3: '#1F1F22', coal4: '#2A2A2E', coal5: '#3A3A3D',
@@ -1151,7 +1848,7 @@ const fmtPct = v => (v >= 0 ? '+' : '') + v.toFixed(2) + '%';
 document.getElementById('stat-mean').textContent = fmtPct(s.mean);
 document.getElementById('stat-mean-aux').textContent = `median ${fmtPct(s.median)} · σ ${s.std.toFixed(2)}%`;
 document.getElementById('stat-breadth').textContent = s.pct_up.toFixed(1) + '%';
-document.getElementById('stat-5d').textContent = fmtPct(s.mean_5d);
+document.getElementById('stat-6m').textContent = fmtPct(s.median_6m);
 document.getElementById('stat-range').innerHTML =
   `<span style="color:${PALETTE.sky1}">${fmtPct(s.max)}</span><span style="color:${PALETTE.cream3}; font-size:0.6em; padding: 0 8px;">/</span><span style="color:${PALETTE.lem2}">${fmtPct(s.min)}</span>`;
 document.getElementById('stat-range-aux').textContent = 'high · low';
@@ -1224,35 +1921,60 @@ new Chart(document.getElementById('histChart'), {
   }
 });
 
-// ====== CORRELATION BAR LIST ======
-const corrEl = document.getElementById('corrChart');
-const maxAbs = Math.max(...DATA.correlations.map(c => Math.abs(c.rho)));
-const corrList = document.createElement('div');
-corrList.className = 'corr-list';
-DATA.correlations.forEach((c, i) => {
-  const row = document.createElement('div');
-  row.className = 'corr-row';
-  row.style.setProperty('--i', i);
-  row.style.animationDelay = (i * 40) + 'ms';
-  const isTop = i < 4;
-  const widthPct = (Math.abs(c.rho) / maxAbs) * 50;
-  const sigClass = c.sig ? 'sig' : '';
-  const sigMarker = c.sig ? '✦ p&lt;.05' : 'n.s.';
-  const valClass = c.rho >= 0 ? 'pos' : 'neg';
-  const barClass = c.rho >= 0 ? 'pos' : 'neg';
-  const valTxt = (c.rho >= 0 ? '+' : '') + c.rho.toFixed(2);
-  row.innerHTML = `
-    <div class="corr-label ${isTop ? 'top' : ''}">${c.label}</div>
-    <div class="corr-bar-wrap">
-      <div class="corr-bar-mid"></div>
-      <div class="corr-bar ${barClass}" style="width: ${widthPct}%; animation-delay: ${0.4 + i * 0.04}s;"></div>
-    </div>
-    <div class="corr-val ${valClass}">${valTxt}</div>
-    <div class="corr-sig ${sigClass}">${sigMarker}</div>
-  `;
-  corrList.appendChild(row);
+// ====== CORRELATION 2-TAB TABLE ======
+const corrSignalList = DATA.correlations.filter(c => Math.abs(c.rho) > 0.05);
+const corrNoiseList  = DATA.correlations.filter(c => Math.abs(c.rho) <= 0.05);
+document.getElementById('tabCountSignal').textContent = corrSignalList.length;
+document.getElementById('tabCountNoise').textContent = corrNoiseList.length;
+const corrMaxAbs = Math.max(...DATA.correlations.map(c => Math.abs(c.rho)));
+
+function renderCorrList(elId, list, isSignal) {
+  const el = document.getElementById(elId);
+  list.forEach((c, i) => {
+    const row = document.createElement('div');
+    row.className = 'corr-row';
+    row.style.setProperty('--i', i);
+    row.style.animationDelay = (i * 30) + 'ms';
+    const widthPct = (Math.abs(c.rho) / corrMaxAbs) * 50;
+    const sigClass = c.sig ? 'sig' : '';
+    const sigMarker = c.sig ? '✦ p&lt;.05' : 'n.s.';
+    const valClass = c.rho >= 0 ? 'pos' : 'neg';
+    const barClass = c.rho >= 0 ? 'pos' : 'neg';
+    const valTxt = (c.rho >= 0 ? '+' : '') + c.rho.toFixed(3);
+    const pTxt = c.p < 0.001 ? 'p<.001' : `p=${c.p.toFixed(3)}`;
+    const isTop = isSignal && i < 4;
+    row.innerHTML = `
+      <div class="corr-label ${isTop ? 'top' : ''}">
+        <span class="corr-cat cat-${c.cat}">${c.cat}</span>${c.label}
+      </div>
+      <div class="corr-bar-wrap">
+        <div class="corr-bar-mid"></div>
+        <div class="corr-bar ${barClass}" style="width: ${widthPct}%; animation-delay: ${0.2 + i * 0.03}s;"></div>
+      </div>
+      <div class="corr-val ${valClass}">${valTxt}</div>
+      <div class="corr-meta">
+        <span class="corr-p ${sigClass}">${pTxt}</span>
+        <span class="corr-n">n=${c.n}</span>
+      </div>
+    `;
+    el.appendChild(row);
+  });
+}
+renderCorrList('corrSignal', corrSignalList, true);
+renderCorrList('corrNoise', corrNoiseList, false);
+
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const target = btn.dataset.tab;
+    document.querySelectorAll('.tab').forEach(b => {
+      b.classList.toggle('active', b === btn);
+      b.setAttribute('aria-selected', b === btn ? 'true' : 'false');
+    });
+    document.querySelectorAll('.tab-panel').forEach(p => {
+      p.classList.toggle('active', p.dataset.panel === target);
+    });
+  });
 });
-corrEl.appendChild(corrList);
 
 // ====== SCATTERS ======
 function makeScatter(canvasId, scatter) {
@@ -1353,21 +2075,44 @@ function renderBuckets(elId, data) {
   });
 }
 renderBuckets('momBuckets', DATA.mom_buckets);
-renderBuckets('epsBuckets', DATA.eps_buckets);
+
+// ====== 6M PERF SEXTILE BUCKETS ======
+function renderPerfBuckets(elId, data) {
+  const el = document.getElementById(elId);
+  const maxV = Math.max(...data.map(b => Math.abs(b.mean)));
+  data.forEach((b, idx) => {
+    const w = (Math.abs(b.mean) / maxV) * 100;
+    const isNeg = b.mean < 0;
+    const row = document.createElement('div');
+    row.className = 'bucket-row';
+    row.innerHTML = `
+      <div class="bucket-grade gPerf">S${b.bin + 1}</div>
+      <div class="bucket-bar-wrap">
+        <div class="bucket-bar ${isNeg ? 'neg' : ''}" style="width: 0%;"></div>
+      </div>
+      <div class="bucket-val">${b.mean >= 0 ? '+' : ''}${b.mean.toFixed(2)}%</div>
+      <div class="bucket-n">${b.label}</div>
+    `;
+    el.appendChild(row);
+    setTimeout(() => { row.querySelector('.bucket-bar').style.width = w + '%'; }, 80 * idx + 200);
+  });
+}
+renderPerfBuckets('perfBuckets', DATA.perf_buckets);
 
 // ====== TIERS ======
 const tierRanges = {
+  'SubB':  '< $1B',
   'Small': '$1B – $5B',
-  'Mid': '$5B – $20B',
+  'Mid':   '$5B – $20B',
   'Large': '$20B – $100B',
-  'Mega': '> $100B'
+  'Mega':  '> $100B'
 };
 const tierGridEl = document.getElementById('tierGrid');
 DATA.tiers.forEach(t => {
   const card = document.createElement('div');
   card.className = 'tier';
   card.innerHTML = `
-    <div class="tier-name">${t.tier} Cap</div>
+    <div class="tier-name">${t.tier === "SubB" ? "Sub-B" : t.tier} Cap</div>
     <div class="tier-range">${tierRanges[t.tier]}</div>
     <div class="tier-val">${t.mean >= 0 ? '+' : ''}${t.mean.toFixed(2)}%</div>
     <div class="tier-meta">n = ${t.n} · median ${t.median.toFixed(2)}%</div>
@@ -1382,12 +2127,12 @@ function renderMovers(elId, list, isUp) {
     const row = document.createElement('div');
     row.className = 'mover';
     const dCls = isUp ? 'pos' : 'neg';
-    const d5 = m.d5 === null ? '<span class="muted">—</span>' :
-               (m.d5 >= 0 ? `<span class="pos">+${m.d5.toFixed(2)}%</span>` : `<span class="neg">${m.d5.toFixed(2)}%</span>`);
+    const w1 = m.w1 === null || m.w1 === undefined ? '<span class="muted">—</span>' :
+               (m.w1 >= 0 ? `<span class="pos">+${m.w1.toFixed(2)}%</span>` : `<span class="neg">${m.w1.toFixed(2)}%</span>`);
     row.innerHTML = `
       <div class="mover-sym">${m.sym}</div>
       <div class="mover-val ${dCls}">${m.ch >= 0 ? '+' : ''}${m.ch.toFixed(2)}%</div>
-      <div class="mover-val">${d5}</div>
+      <div class="mover-val">${w1}</div>
       <div class="mover-val mc">${m.mc}</div>
     `;
     el.appendChild(row);
@@ -1407,13 +2152,24 @@ function gradeTier(g) {
 }
 
 const t10El = document.getElementById('t10Grid');
+const hasPriceData = typeof PRICE_DATA !== 'undefined';
 DATA.top10.forEach((t, i) => {
   const card = document.createElement('div');
-  card.className = 't10-card reveal';
+  const flippable = hasPriceData && PRICE_DATA[t.sym];
+  card.className = 't10-card reveal' + (flippable ? ' flip' : '');
   card.style.transitionDelay = (i * 60) + 'ms';
+  if (flippable) {
+    card.dataset.sym = t.sym;
+    card.setAttribute('role', 'button');
+    card.setAttribute('tabindex', '0');
+    card.setAttribute('aria-label', `${t.sym} — flip for chart, take-profit and stop-loss levels`);
+  }
   const chCls = t.change >= 0 ? 'pos' : 'neg';
-  const d5Cls = (t.d5 ?? 0) >= 0 ? 'pos' : 'neg';
-  const d5Txt = t.d5 === null ? '—' : (t.d5 >= 0 ? '+' : '') + t.d5.toFixed(2) + '%';
+  const perfCell = v => {
+    if (v === null || v === undefined) return '<span class="pcell muted">—</span>';
+    const cls = v >= 0 ? 'pos' : 'neg';
+    return `<span class="pcell ${cls}">${v >= 0 ? '+' : ''}${v.toFixed(1)}%</span>`;
+  };
   const grades = [
     ['VAL', t.val_grade],
     ['GRO', t.gro_grade],
@@ -1422,20 +2178,27 @@ DATA.top10.forEach((t, i) => {
     ['MOM', t.mom_grade]
   ];
 
-  card.innerHTML = `
+  const frontHTML = `
     <div class="t10-rank">${String(i + 1).padStart(2, '0')}</div>
     <div class="t10-sym">${t.sym}</div>
-    <div class="t10-meta">$${t.price.toFixed(2)} · ${t.mcap} · score ${t.score.toFixed(2)}</div>
+    <div class="t10-meta">$${t.price.toFixed(2)} · ${t.mcap} · ${t.industry} · score ${t.score.toFixed(2)}</div>
 
-    <div class="t10-row1">
+    <div class="t10-today">
       <div class="t10-stat-mini">
         <div class="lbl">Today</div>
         <div class="val ${chCls}">${t.change >= 0 ? '+' : ''}${t.change.toFixed(2)}%</div>
       </div>
       <div class="t10-stat-mini">
-        <div class="lbl">5-Day Prior</div>
-        <div class="val ${d5Cls}">${d5Txt}</div>
+        <div class="lbl">Rel. Volume</div>
+        <div class="val tan">${t.relvol !== null ? t.relvol.toFixed(2) + '×' : '—'}</div>
       </div>
+    </div>
+
+    <div class="t10-perfbar">
+      <div class="pcell-wrap"><span class="plabel">1W</span>${perfCell(t.w1)}</div>
+      <div class="pcell-wrap"><span class="plabel">3M</span>${perfCell(t.m3)}</div>
+      <div class="pcell-wrap"><span class="plabel">6M</span>${perfCell(t.m6)}</div>
+      <div class="pcell-wrap"><span class="plabel">YTD</span>${perfCell(t.ytd)}</div>
     </div>
 
     <div class="t10-grades">
@@ -1461,6 +2224,31 @@ DATA.top10.forEach((t, i) => {
         <div class="v">${t.pe !== null ? t.pe.toFixed(1) + '×' : '—'}</div>
       </div>
     </div>
+    ${flippable ? '<div class="t10-flip-hint">▸ flip · chart + levels</div>' : ''}
+  `;
+
+  if (!flippable) {
+    card.innerHTML = frontHTML;
+    t10El.appendChild(card);
+    return;
+  }
+
+  card.innerHTML = `
+    <div class="t10-card-inner">
+      <div class="t10-front">${frontHTML}</div>
+      <div class="t10-back" aria-hidden="true">
+        <div class="t10-back-head">
+          <div class="t10-back-head-l">
+            <span class="t10-back-sym">${t.sym}</span>
+            <span class="t10-back-price">$${t.price.toFixed(2)}</span>
+            <span class="t10-back-range">6mo · daily</span>
+          </div>
+          <button class="t10-back-close" type="button" aria-label="Flip back">×</button>
+        </div>
+        <div class="t10-back-chart"><canvas></canvas></div>
+        <div class="t10-back-pills"></div>
+      </div>
+    </div>
   `;
   t10El.appendChild(card);
 });
@@ -1482,6 +2270,468 @@ if (document.readyState === 'complete') {
 } else {
   window.addEventListener('load', initAll);
 }
+
+/* ====================================================================
+   NAVIGATION — toggle, scrollspy, scroll-state
+   ==================================================================== */
+(function initNav() {
+  const navbar = document.getElementById('navbar');
+  const toggle = document.getElementById('navToggle');
+  const mobile = document.getElementById('navMobile');
+
+  toggle.addEventListener('click', () => {
+    const open = mobile.classList.toggle('open');
+    toggle.classList.toggle('open', open);
+    toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+
+  // close mobile menu on link click
+  mobile.querySelectorAll('a').forEach(a => {
+    a.addEventListener('click', () => {
+      mobile.classList.remove('open');
+      toggle.classList.remove('open');
+      toggle.setAttribute('aria-expanded', 'false');
+    });
+  });
+
+  // scroll state on navbar
+  let lastY = window.scrollY;
+  window.addEventListener('scroll', () => {
+    const y = window.scrollY;
+    navbar.classList.toggle('scrolled', y > 24);
+    lastY = y;
+  }, { passive: true });
+
+  // scrollspy — highlight current section in nav
+  const sectionIds = ['distribution', 'correlations', 'scatters', 'buckets', 'tiers', 'movers', 'top10'];
+  const sections = sectionIds.map(id => document.getElementById(id)).filter(Boolean);
+  const allLinks = document.querySelectorAll('a[data-section]');
+
+  function setActive(id) {
+    allLinks.forEach(a => a.classList.toggle('active', a.dataset.section === id));
+  }
+
+  const spy = new IntersectionObserver((entries) => {
+    // pick the section closest to top among intersecting
+    const visible = entries.filter(e => e.isIntersecting)
+      .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    if (visible[0]) setActive(visible[0].target.id);
+  }, { rootMargin: '-25% 0px -65% 0px', threshold: 0 });
+  sections.forEach(s => spy.observe(s));
+})();
+
+/* ====================================================================
+   SMOKE WISPS — pointer-driven colored gradient particles that swirl
+   and dissipate. Subtle, additive, palette-tied. Touch + mouse.
+   ==================================================================== */
+(function initSmoke() {
+  const canvas = document.getElementById('smokeCanvas');
+  if (!canvas) return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  const ctx = canvas.getContext('2d', { alpha: true });
+  const isCoarse = window.matchMedia('(pointer: coarse)').matches;
+  const isSmall = window.innerWidth < 720;
+
+  // brand palette — dimmer mid-tones only, no cream/light-tan
+  const PALETTE = [
+    [91, 168, 212],   // sky-2
+    [40, 128, 184],   // sky-3
+    [201, 168, 106],  // tan-2
+    [168, 137, 80],   // tan-3
+    [255, 201, 61],   // amber-2
+    [181, 138, 14],   // amber-3
+    [225, 90, 58],    // rust
+  ];
+
+  // device pixel ratio — keep modest for performance + soft look
+  let dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  // smoke benefits from lower-res rendering — blurry is fine
+  const RENDER_SCALE = isSmall ? 0.5 : 0.6;
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    canvas.width = Math.max(1, Math.floor(w * RENDER_SCALE));
+    canvas.height = Math.max(1, Math.floor(h * RENDER_SCALE));
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+  }
+  resize();
+  window.addEventListener('resize', resize, { passive: true });
+
+  const particles = [];
+  const MAX_PARTICLES = isSmall ? 40 : 80;
+
+  // No ambient particles — background is fully dark until user interacts.
+  function addParticle(cx, cy, isBurst) {
+    if (particles.length >= MAX_PARTICLES) {
+      let oldestIdx = 0, oldestLife = 1;
+      for (let i = 0; i < particles.length; i++) {
+        if (particles[i].life < oldestLife) { oldestLife = particles[i].life; oldestIdx = i; }
+      }
+      particles.splice(oldestIdx, 1);
+    }
+    const color = PALETTE[Math.floor(Math.random() * PALETTE.length)];
+    const ang = Math.random() * Math.PI * 2;
+    const baseSpeed = isBurst ? (0.25 + Math.random() * 0.30) : (0.10 + Math.random() * 0.15);
+    particles.push({
+      x: cx,
+      y: cy,
+      vx: Math.cos(ang) * baseSpeed,
+      vy: Math.sin(ang) * baseSpeed - 0.05,
+      color,
+      life: 1,
+      // dissipate fairly quickly so wisps never accumulate
+      decay: isBurst ? (0.012 + Math.random() * 0.008) : (0.018 + Math.random() * 0.012),
+      // very low peak alpha — barely-there hover, slightly stronger on burst
+      peak: isBurst ? (0.040 + Math.random() * 0.025) : (0.014 + Math.random() * 0.010),
+      size: (isBurst ? 60 : 40) + Math.random() * (isBurst ? 70 : 50),
+      growth: 1.0035 + Math.random() * 0.0035,
+      phase: Math.random() * Math.PI * 2,
+      phaseVel: (Math.random() - 0.5) * 0.012,
+      seed: Math.random() * 1000,
+    });
+  }
+
+  // Pointer tracking with throttled emission
+  let lastX = -9999, lastY = -9999;
+  let lastEmit = 0;
+  function onPointer(x, y, intensity) {
+    const now = performance.now();
+    // emission rate based on movement — moving faster spawns more
+    const dx = x - lastX, dy = y - lastY;
+    const moved = Math.sqrt(dx*dx + dy*dy);
+    const sinceEmit = now - lastEmit;
+    // emit one wisp per ~40px of movement; never more than once per 110ms
+    const wantsEmit = (moved > 36) || (sinceEmit > 110 && moved > 8);
+    if (wantsEmit) {
+      lastEmit = now;
+      const jx = (Math.random() - 0.5) * 18;
+      const jy = (Math.random() - 0.5) * 18;
+      addParticle((x + jx) * RENDER_SCALE, (y + jy) * RENDER_SCALE, false);
+    }
+    lastX = x; lastY = y;
+  }
+
+  // Burst on press/click/touch — pronounced puff, the strongest interaction signal
+  function burst(x, y) {
+    const n = isSmall ? 8 : 12;
+    for (let i = 0; i < n; i++) {
+      const r = 6 + Math.random() * 50;
+      const a = Math.random() * Math.PI * 2;
+      addParticle(
+        (x + Math.cos(a) * r) * RENDER_SCALE,
+        (y + Math.sin(a) * r) * RENDER_SCALE,
+        true   // burst flag → stronger alpha + speed
+      );
+    }
+  }
+
+  window.addEventListener('mousemove', e => onPointer(e.clientX, e.clientY, 1), { passive: true });
+  window.addEventListener('mousedown', e => burst(e.clientX, e.clientY), { passive: true });
+  window.addEventListener('touchstart', e => {
+    const t = e.touches[0];
+    if (!t) return;
+    burst(t.clientX, t.clientY);
+    onPointer(t.clientX, t.clientY, 1);
+  }, { passive: true });
+  window.addEventListener('touchmove', e => {
+    const t = e.touches[0];
+    if (!t) return;
+    onPointer(t.clientX, t.clientY, 1);
+  }, { passive: true });
+
+  // Curl-noise-ish swirl using cheap sin/cos of position + time
+  function curl(x, y, t, seed) {
+    const sx = 0.0042;
+    const sy = 0.0042;
+    const fx = Math.sin(y * sy + t * 0.00038 + seed) +
+               Math.cos(y * sy * 1.7 - t * 0.00021) * 0.5;
+    const fy = Math.cos(x * sx - t * 0.00041 + seed * 1.3) +
+               Math.sin(x * sx * 1.3 + t * 0.00028) * 0.5;
+    return [fx, fy];
+  }
+
+  let prevT = performance.now();
+  function frame(now) {
+    const dt = Math.min(64, now - prevT);
+    prevT = now;
+    const dtN = dt / 16.67; // normalize to 60fps step
+
+    // Soft trailing fade — leave a barely-perceptible haze, not a hard clear
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.10)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Additive draw for luminous smoke on dark backdrop
+    ctx.globalCompositeOperation = 'lighter';
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+
+      const [cx, cy] = curl(p.x, p.y, now, p.seed);
+      // very gentle accel — keeps motion organic, never frantic
+      p.vx += cx * 0.018 * dtN;
+      p.vy += cy * 0.018 * dtN;
+      // mild damping so wisps slow down as they grow + fade
+      p.vx *= Math.pow(0.985, dtN);
+      p.vy *= Math.pow(0.985, dtN);
+      // a touch of upward buoyancy
+      p.vy -= 0.008 * dtN;
+
+      p.x += p.vx * dtN;
+      p.y += p.vy * dtN;
+      p.size *= Math.pow(p.growth, dtN);
+      p.phase += p.phaseVel * dtN;
+      p.life -= p.decay * dtN;
+
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
+      // cull if drifted far off-canvas (with buffer for big wisps)
+      const buf = p.size;
+      if (p.x < -buf || p.x > canvas.width + buf || p.y < -buf || p.y > canvas.height + buf) {
+        particles.splice(i, 1);
+        continue;
+      }
+
+      // alpha envelope — ease-in/out so wisps fade in, hold, then dissolve
+      const env = Math.sin(Math.min(1, Math.max(0, p.life)) * Math.PI);
+      const a = p.peak * env;
+
+      const r = p.size;
+      const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+      const [cr, cg, cb] = p.color;
+      grad.addColorStop(0,   `rgba(${cr},${cg},${cb},${a})`);
+      grad.addColorStop(0.35,`rgba(${cr},${cg},${cb},${a * 0.55})`);
+      grad.addColorStop(0.7, `rgba(${cr},${cg},${cb},${a * 0.18})`);
+      grad.addColorStop(1,   `rgba(${cr},${cg},${cb},0)`);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    requestAnimationFrame(frame);
+  }
+
+  requestAnimationFrame(frame);
+})();
+
+/* ====================================================================
+   FLIP CARDS — back-face price chart + TP/SL pills (lazy, per ticker)
+   ==================================================================== */
+(function initFlipCards() {
+  if (typeof PRICE_DATA === 'undefined' || typeof Chart === 'undefined') return;
+
+  // Brand palette (reuse the constants the main script defined; redeclare local
+  // copies so this IIFE is self-contained).
+  const C = {
+    coal1: '#0E0E0F', line: 'rgba(227, 198, 139, 0.13)',
+    cream: '#ECE7D7', cream2: '#B5B0A1', cream3: '#6E6B62',
+    sky1: '#A8D8F0', sky2: '#5BA8D4', sky3: '#2880B8',
+    tan1: '#E3C68B', tan2: '#C9A86A', tan3: '#A88950',
+    lem1: '#FFE066', lem2: '#FFC93D', lem3: '#B58A0E',
+    rust: '#E15A3A',
+  };
+
+  /* Horizontal-line annotation plugin (no external annotation lib). */
+  if (!Chart.registry.plugins.get('flipLineAnnotations')) {
+    Chart.register({
+      id: 'flipLineAnnotations',
+      afterDatasetsDraw(chart) {
+        const opts = chart.config.options.plugins.flipLineAnnotations;
+        if (!opts || !opts.lines) return;
+        const ctx = chart.ctx;
+        const y = chart.scales.y;
+        const xL = chart.chartArea.left;
+        const xR = chart.chartArea.right;
+        ctx.save();
+        opts.lines.forEach(line => {
+          const py = y.getPixelForValue(line.value);
+          if (py < chart.chartArea.top || py > chart.chartArea.bottom) return;
+          ctx.beginPath();
+          ctx.strokeStyle = line.color;
+          ctx.lineWidth = line.width || 1;
+          ctx.setLineDash(line.dash || []);
+          ctx.moveTo(xL, py);
+          ctx.lineTo(xR, py);
+          ctx.stroke();
+          if (line.label) {
+            ctx.setLineDash([]);
+            ctx.font = '700 9px "JetBrains Mono", monospace';
+            const txt = line.label;
+            const m = ctx.measureText(txt);
+            const pad = 5, h = 13, w = m.width + pad * 2;
+            ctx.fillStyle = 'rgba(14,14,15,0.88)';
+            ctx.fillRect(xR - w - 3, py - h - 1, w, h);
+            ctx.strokeStyle = line.color;
+            ctx.lineWidth = 1;
+            ctx.strokeRect(xR - w - 3, py - h - 1, w, h);
+            ctx.fillStyle = line.color;
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'bottom';
+            ctx.fillText(txt, xR - 3 - pad, py - 2);
+          }
+        });
+        ctx.restore();
+      },
+    });
+  }
+
+  function buildChart(card) {
+    if (card.dataset.chartBuilt === '1') return;
+    const sym = card.dataset.sym;
+    const d = PRICE_DATA[sym];
+    if (!d) return;
+    const canvas = card.querySelector('.t10-back-chart canvas');
+    const pills = card.querySelector('.t10-back-pills');
+    if (!canvas) return;
+
+    // y-axis bounds: include TPs & SL so the lines are always visible
+    const allLevels = [...d.tp, d.sl, ...d.l, ...d.h, d.last];
+    const yMin = Math.min(...allLevels) * 0.985;
+    const yMax = Math.max(...allLevels) * 1.015;
+
+    const lines = [];
+    d.tp.forEach((tp, i) => {
+      lines.push({ value: tp, color: C.sky1, width: 1, dash: [5, 4], label: `TP${i+1} $${tp.toFixed(2)}` });
+    });
+    lines.push({ value: d.sl, color: C.rust, width: 1.5, label: `SL $${d.sl.toFixed(2)}` });
+    lines.push({ value: d.last, color: C.lem2, width: 1, dash: [2, 3] });
+
+    new Chart(canvas, {
+      type: 'line',
+      data: {
+        labels: d.dates,
+        datasets: [{
+          data: d.c,
+          borderColor: C.sky2,
+          backgroundColor: 'rgba(91, 168, 212, 0.10)',
+          borderWidth: 1.5,
+          pointRadius: 0,
+          pointHoverRadius: 4,
+          pointHoverBackgroundColor: C.lem1,
+          pointHoverBorderColor: C.lem3,
+          pointHoverBorderWidth: 2,
+          tension: 0.2,
+          fill: true,
+        }],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: { duration: 600, easing: 'easeOutCubic' },
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: C.coal1,
+            titleColor: C.lem1,
+            bodyColor: C.cream,
+            borderColor: C.tan3,
+            borderWidth: 1,
+            padding: 8,
+            displayColors: false,
+            callbacks: {
+              title: items => items[0].label,
+              label: item => `$${item.parsed.y.toFixed(2)}`,
+            },
+          },
+          flipLineAnnotations: { lines },
+        },
+        scales: {
+          x: {
+            grid: { display: false },
+            ticks: {
+              color: C.cream3, font: { size: 8, family: 'JetBrains Mono' },
+              autoSkip: true, maxRotation: 0, maxTicksLimit: 6,
+              callback: function(v) {
+                const lbl = this.getLabelForValue(v);
+                return lbl ? lbl.slice(5) : '';
+              },
+            },
+            border: { color: C.line },
+          },
+          y: {
+            min: yMin, max: yMax,
+            grid: { color: C.line, drawTicks: false },
+            ticks: {
+              color: C.cream3, font: { size: 9, family: 'JetBrains Mono' },
+              callback: v => '$' + (v < 20 ? v.toFixed(1) : Math.round(v)),
+              maxTicksLimit: 5,
+            },
+            border: { display: false },
+          },
+        },
+      },
+    });
+
+    // pills row
+    let html = '';
+    d.tp.forEach((tp, i) => {
+      const pct = ((tp - d.last) / d.last) * 100;
+      html += `<span class="t10-back-pill tp"><span class="pip"></span><span class="k">TP${i+1}</span><span class="v">$${tp.toFixed(2)}<span class="pct">${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%</span></span></span>`;
+    });
+    const slPct = ((d.sl - d.last) / d.last) * 100;
+    html += `<span class="t10-back-pill sl"><span class="pip"></span><span class="k">Stop</span><span class="v">$${d.sl.toFixed(2)}<span class="pct">${slPct.toFixed(1)}%</span></span></span>`;
+    html += `<span class="t10-back-pill last"><span class="pip"></span><span class="k">Last</span><span class="v">$${d.last.toFixed(2)}</span></span>`;
+    pills.innerHTML = html;
+
+    card.dataset.chartBuilt = '1';
+  }
+
+  function flip(card) {
+    const willOpen = !card.classList.contains('flipped');
+    if (willOpen) buildChart(card);
+    card.classList.toggle('flipped');
+    // toggle aria-hidden on the back so screen readers see/don't see it
+    const back = card.querySelector('.t10-back');
+    if (back) back.setAttribute('aria-hidden', willOpen ? 'false' : 'true');
+  }
+
+  function wireCard(card) {
+    if (card.dataset.flipWired === '1') return;
+    card.dataset.flipWired = '1';
+
+    card.addEventListener('click', e => {
+      const onBackClose = e.target.closest('.t10-back-close');
+      const inBack = e.target.closest('.t10-back');
+      const flipped = card.classList.contains('flipped');
+
+      if (flipped) {
+        // back face: only the close button flips back; anywhere else is a no-op
+        // so users can read pills, hover the chart, etc. without losing their place
+        if (onBackClose) flip(card);
+        return;
+      }
+      // front face: any click flips to the back (skip clicks on inner controls
+      // that already stopPropagation — none currently, but defensive)
+      if (inBack) return;
+      flip(card);
+    });
+    card.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        flip(card);
+      } else if (e.key === 'Escape' && card.classList.contains('flipped')) {
+        flip(card);
+      }
+    });
+  }
+
+  function wireAll() {
+    document.querySelectorAll('.t10-card.flip').forEach(wireCard);
+  }
+
+  // The Top-10 cards are appended async by the main initAll() loop.
+  // Observe the grid so newly added flip cards get wired automatically.
+  const grid = document.getElementById('t10Grid');
+  if (grid) {
+    wireAll();
+    new MutationObserver(wireAll).observe(grid, { childList: true });
+  }
+})();
 </script>
 </body>
 </html>
