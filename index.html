@@ -97,7 +97,7 @@ body::before {
   border-bottom-color: rgba(227, 198, 139, 0.14);
 }
 .nav-inner {
-  max-width: 1280px;
+  max-width: 1680px;
   margin: 0 auto;
   padding: 14px 32px;
   display: flex;
@@ -255,7 +255,7 @@ body::before {
 }
 
 .container {
-  max-width: 1280px;
+  max-width: 1680px;
   margin: 0 auto;
   padding: 0 32px;
   position: relative;
@@ -1045,6 +1045,17 @@ footer .body p { margin-bottom: 10px; }
 .pullquote .tan { color: var(--tan-1); }
 
 /* ====== RESPONSIVE — fine-grained tuning ====== */
+/* Wide monitors — use more of the available width */
+@media (min-width: 1500px) {
+  .t10-grid { grid-template-columns: repeat(3, 1fr); }
+  .chart-wrap { height: 380px; }
+  .section-header { grid-template-columns: 240px 1fr; gap: 72px; }
+}
+@media (min-width: 1800px) {
+  .container, .nav-inner { padding-left: 40px; padding-right: 40px; }
+  .chart-wrap { height: 420px; }
+}
+
 @media (max-width: 1024px) {
   .container { padding: 0 28px; }
   section.section { padding: 80px 0; }
@@ -1320,6 +1331,24 @@ footer .body p { margin-bottom: 10px; }
 .pcell.neg { color: var(--amber-2); }
 .pcell.muted { color: var(--cream-3); }
 
+/* Notable Mentions — reason chip on the front face */
+.notable-why {
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--cream-2);
+  background: rgba(201, 168, 106, 0.05);
+  border-left: 2px solid var(--tan-2);
+  padding: 10px 14px;
+  margin: 0 0 18px;
+  letter-spacing: -0.005em;
+}
+#notable .t10-rank {
+  font-size: 56px;
+  color: var(--tan-3);
+}
+#notable .t10-card.flip:hover .t10-rank { color: var(--amber-2); }
+
 /* ====== FLIP CARDS (Top 10) ====== */
 .t10-card.flip {
   perspective: 1600px;
@@ -1520,6 +1549,7 @@ footer .body p { margin-bottom: 10px; }
       <li><a href="#tiers" data-section="tiers"><span class="nav-num">V</span>Tiers</a></li>
       <li><a href="#movers" data-section="movers"><span class="nav-num">VI</span>Movers</a></li>
       <li><a href="#top10" data-section="top10"><span class="nav-num">VII</span>Top 10</a></li>
+      <li><a href="#notable" data-section="notable"><span class="nav-num">VIII</span>Notable</a></li>
     </ul>
     <button class="nav-toggle" id="navToggle" aria-label="Toggle navigation" aria-expanded="false">
       <span></span><span></span><span></span>
@@ -1534,6 +1564,7 @@ footer .body p { margin-bottom: 10px; }
       <li><a href="#tiers" data-section="tiers"><span class="nav-num">V</span>Market Cap Tiers</a></li>
       <li><a href="#movers" data-section="movers"><span class="nav-num">VI</span>The Tape</a></li>
       <li><a href="#top10" data-section="top10"><span class="nav-num">VII</span>Continuation Slate</a></li>
+      <li><a href="#notable" data-section="notable"><span class="nav-num">VIII</span>Notable Mentions</a></li>
     </ul>
   </div>
 </nav>
@@ -1807,6 +1838,21 @@ The two charts measure the same phenomenon from different angles. <strong>SA Mom
     </div>
 
     <div class="t10-grid" id="t10Grid"></div>
+  </div>
+</section>
+
+<!-- SECTION VIII: Notable Mentions -->
+<section class="section reveal" id="notable">
+  <div class="container">
+    <div class="section-header">
+      <div class="section-number">VIII &nbsp;·&nbsp; Notable Mentions</div>
+      <div>
+        <h2 class="section-title">Two names that <span class="it">missed the cut</span>.</h2>
+        <p class="section-lede">Didn't rank in the composite top 10 but worth flagging — one as a barbell anchor, the other as the squeeze setup the model isn't sized to capture.</p>
+      </div>
+    </div>
+
+    <div class="t10-grid" id="notableGrid"></div>
   </div>
 </section>
 
@@ -2253,6 +2299,125 @@ DATA.top10.forEach((t, i) => {
   t10El.appendChild(card);
 });
 
+// ====== NOTABLE MENTIONS ======
+// Two names highlighted outside the top-10 composite. Same flip-card markup
+// (so the existing flip wiring + chart builder picks them up automatically).
+const NOTABLE_MENTIONS = [
+  {
+    sym: 'NOW',
+    industry: 'Systems Software',
+    why: 'Mega-cap anchor — biggest +% mover at scale, breadth re-confirmer.',
+    price: 103.42, change: 8.78, w1: 4.27, m3: -11.22, m6: -44.10, ytd: -37.94,
+    relvol: 2.30, mcap: '$98.0B', score: null,
+    val_grade: 'C',   gro_grade: 'B',  prof_grade: 'A+',
+    eps_rev_grade: 'D+', mom_grade: 'D-',
+    pmargin: 76.56, inst: 86.55, short: 4.77, pe: 23.06,
+  },
+  {
+    sym: 'PATH',
+    industry: 'Systems Software',
+    why: 'Highest short interest in the cohort (25%) with positive EPS revisions — squeeze on tap.',
+    price: 10.64, change: 3.60, w1: -4.82, m3: -9.28, m6: -26.80, ytd: -37.34,
+    relvol: 2.32, mcap: '$5.38B', score: null,
+    val_grade: 'B',  gro_grade: 'C+', prof_grade: 'A-',
+    eps_rev_grade: 'B-', mom_grade: 'C-',
+    pmargin: 83.24, inst: 68.43, short: 25.06, pe: 12.81,
+  },
+];
+
+const notableEl = document.getElementById('notableGrid');
+const _perfCell = v => {
+  if (v === null || v === undefined) return '<span class="pcell muted">—</span>';
+  const cls = v >= 0 ? 'pos' : 'neg';
+  return `<span class="pcell ${cls}">${v >= 0 ? '+' : ''}${v.toFixed(1)}%</span>`;
+};
+
+NOTABLE_MENTIONS.forEach((t, i) => {
+  const card = document.createElement('div');
+  const flippable = hasPriceData && PRICE_DATA[t.sym];
+  card.className = 't10-card reveal' + (flippable ? ' flip' : '');
+  card.style.transitionDelay = (i * 60) + 'ms';
+  if (flippable) {
+    card.dataset.sym = t.sym;
+    card.setAttribute('role', 'button');
+    card.setAttribute('tabindex', '0');
+    card.setAttribute('aria-label', `${t.sym} — flip for chart, take-profit and stop-loss levels`);
+  }
+  const chCls = t.change >= 0 ? 'pos' : 'neg';
+  const grades = [
+    ['VAL', t.val_grade], ['GRO', t.gro_grade], ['PRO', t.prof_grade],
+    ['EPS↑', t.eps_rev_grade], ['MOM', t.mom_grade]
+  ];
+  const rankLabel = (i === 0 ? '+' : '★');   // not a numeric rank — these aren't ranked
+
+  const frontHTML = `
+    <div class="t10-rank">${rankLabel}</div>
+    <div class="t10-sym">${t.sym}</div>
+    <div class="t10-meta">$${t.price.toFixed(2)} · ${t.mcap} · ${t.industry} · notable mention</div>
+
+    <div class="notable-why">${t.why}</div>
+
+    <div class="t10-today">
+      <div class="t10-stat-mini">
+        <div class="lbl">Today</div>
+        <div class="val ${chCls}">${t.change >= 0 ? '+' : ''}${t.change.toFixed(2)}%</div>
+      </div>
+      <div class="t10-stat-mini">
+        <div class="lbl">Rel. Volume</div>
+        <div class="val tan">${t.relvol.toFixed(2)}×</div>
+      </div>
+    </div>
+
+    <div class="t10-perfbar">
+      <div class="pcell-wrap"><span class="plabel">1W</span>${_perfCell(t.w1)}</div>
+      <div class="pcell-wrap"><span class="plabel">3M</span>${_perfCell(t.m3)}</div>
+      <div class="pcell-wrap"><span class="plabel">6M</span>${_perfCell(t.m6)}</div>
+      <div class="pcell-wrap"><span class="plabel">YTD</span>${_perfCell(t.ytd)}</div>
+    </div>
+
+    <div class="t10-grades">
+      ${grades.map(([lbl, g]) => `
+        <div class="t10-grade">
+          <div class="l">${lbl}</div>
+          <div class="g ${gradeTier(g)}">${g || '—'}</div>
+        </div>
+      `).join('')}
+    </div>
+
+    <div class="t10-bottom">
+      <div class="t10-kv"><div class="k">Inst %</div><div class="v">${t.inst.toFixed(1)}%</div></div>
+      <div class="t10-kv"><div class="k">Short Int</div><div class="v">${t.short.toFixed(1)}%</div></div>
+      <div class="t10-kv"><div class="k">P/E FWD</div><div class="v">${t.pe.toFixed(1)}×</div></div>
+    </div>
+    ${flippable ? '<div class="t10-flip-hint">▸ flip · chart + levels</div>' : ''}
+  `;
+
+  if (!flippable) {
+    card.innerHTML = frontHTML;
+    notableEl.appendChild(card);
+    return;
+  }
+
+  card.innerHTML = `
+    <div class="t10-card-inner">
+      <div class="t10-front">${frontHTML}</div>
+      <div class="t10-back" aria-hidden="true">
+        <div class="t10-back-head">
+          <div class="t10-back-head-l">
+            <span class="t10-back-sym">${t.sym}</span>
+            <span class="t10-back-price">$${t.price.toFixed(2)}</span>
+            <span class="t10-back-range">6mo · daily · split-adj</span>
+          </div>
+          <button class="t10-back-close" type="button" aria-label="Flip back">×</button>
+        </div>
+        <div class="t10-back-chart"><canvas></canvas></div>
+        <div class="t10-back-pills"></div>
+      </div>
+    </div>
+  `;
+  notableEl.appendChild(card);
+});
+
 // ====== REVEAL ON SCROLL ======
 const io = new IntersectionObserver(entries => {
   entries.forEach(e => {
@@ -2303,7 +2468,7 @@ if (document.readyState === 'complete') {
   }, { passive: true });
 
   // scrollspy — highlight current section in nav
-  const sectionIds = ['distribution', 'correlations', 'scatters', 'buckets', 'tiers', 'movers', 'top10'];
+  const sectionIds = ['distribution', 'correlations', 'scatters', 'buckets', 'tiers', 'movers', 'top10', 'notable'];
   const sections = sectionIds.map(id => document.getElementById(id)).filter(Boolean);
   const allLinks = document.querySelectorAll('a[data-section]');
 
@@ -2535,7 +2700,80 @@ if (document.readyState === 'complete') {
     rust: '#E15A3A',
   };
 
-  /* Horizontal-line annotation plugin (no external annotation lib). */
+  /* Volume profile overlay plugin — horizontal bars along the right edge
+     of the price chart. HVN clusters (Σ-volume nodes) are highlighted in
+     tan, lighter bins use a translucent sky tone.
+     Runs BEFORE flipLineAnnotations so TP/SL lines render on top. */
+  if (!Chart.registry.plugins.get('volumeProfileOverlay')) {
+    Chart.register({
+      id: 'volumeProfileOverlay',
+      afterDatasetsDraw(chart) {
+        const opts = chart.config.options.plugins.volumeProfileOverlay;
+        if (!opts || !opts.bins || !opts.bins.length) return;
+        const ctx = chart.ctx;
+        const yScale = chart.scales.y;
+        const xR = chart.chartArea.right;
+        const yT = chart.chartArea.top;
+        const yB = chart.chartArea.bottom;
+        const chartH = yB - yT;
+        // profile occupies ~28% of chart width, drawn rightward from the right edge inward
+        const maxW = Math.min(opts.maxWidth || 90, (xR - chart.chartArea.left) * 0.32);
+        // Bin pixel height — derived from bin price step mapped to y-axis pixels
+        // so each bar is the height of one bin (no gaps).
+        // bins are sorted ascending by price
+        const bins = opts.bins;
+        const clusterPs = new Set((opts.clusters || []).map(c => c.p));
+        const step = bins.length > 1 ? bins[1].p - bins[0].p : 0;
+        const halfStep = step / 2;
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'source-over';
+        for (let i = 0; i < bins.length; i++) {
+          const b = bins[i];
+          // bin spans [p - halfStep, p + halfStep] in price space
+          const yTop = yScale.getPixelForValue(b.p + halfStep);
+          const yBot = yScale.getPixelForValue(b.p - halfStep);
+          // skip if completely off-canvas
+          if (yBot < yT - 2 || yTop > yB + 2) continue;
+          const yC0 = Math.max(yT, yTop);
+          const yC1 = Math.min(yB, yBot);
+          const h  = Math.max(1, yC1 - yC0);
+          const w  = Math.max(0, b.v * maxW);
+          if (w <= 0.5) continue;
+
+          const isCluster = clusterPs.has(b.p);
+          if (isCluster) {
+            ctx.fillStyle = 'rgba(227, 198, 139, 0.55)';   // tan-1 @ 55%
+          } else if (b.v > 0.55) {
+            ctx.fillStyle = 'rgba(201, 168, 106, 0.32)';   // tan-2 @ 32%
+          } else if (b.v > 0.25) {
+            ctx.fillStyle = 'rgba(91, 168, 212, 0.30)';    // sky-2 @ 30%
+          } else {
+            ctx.fillStyle = 'rgba(91, 168, 212, 0.16)';    // sky-2 @ 16%
+          }
+          ctx.fillRect(xR - w, yC0, w, h - 0.5); // tiny gap so bins are visible
+
+          // thin outline on cluster bins for legibility
+          if (isCluster) {
+            ctx.strokeStyle = 'rgba(227, 198, 139, 0.85)';
+            ctx.lineWidth = 0.5;
+            ctx.strokeRect(xR - w + 0.25, yC0 + 0.25, w - 0.5, h - 1);
+          }
+        }
+        // subtle vertical separator at the profile's left edge
+        ctx.strokeStyle = 'rgba(227, 198, 139, 0.08)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(xR - maxW, yT);
+        ctx.lineTo(xR - maxW, yB);
+        ctx.stroke();
+        ctx.restore();
+      },
+    });
+  }
+
+  /* Horizontal-line annotation plugin (TP/SL/last). Runs AFTER the profile
+     overlay so lines + labels sit on top. */
   if (!Chart.registry.plugins.get('flipLineAnnotations')) {
     Chart.register({
       id: 'flipLineAnnotations',
@@ -2552,21 +2790,21 @@ if (document.readyState === 'complete') {
           if (py < chart.chartArea.top || py > chart.chartArea.bottom) return;
           ctx.beginPath();
           ctx.strokeStyle = line.color;
-          ctx.lineWidth = line.width || 1;
+          ctx.lineWidth = line.width || 0.6;
           ctx.setLineDash(line.dash || []);
           ctx.moveTo(xL, py);
           ctx.lineTo(xR, py);
           ctx.stroke();
           if (line.label) {
             ctx.setLineDash([]);
-            ctx.font = '700 9px "JetBrains Mono", monospace';
+            ctx.font = '600 9px "JetBrains Mono", monospace';
             const txt = line.label;
             const m = ctx.measureText(txt);
             const pad = 5, h = 13, w = m.width + pad * 2;
-            ctx.fillStyle = 'rgba(14,14,15,0.88)';
+            ctx.fillStyle = 'rgba(14,14,15,0.92)';
             ctx.fillRect(xR - w - 3, py - h - 1, w, h);
             ctx.strokeStyle = line.color;
-            ctx.lineWidth = 1;
+            ctx.lineWidth = 0.75;
             ctx.strokeRect(xR - w - 3, py - h - 1, w, h);
             ctx.fillStyle = line.color;
             ctx.textAlign = 'right';
@@ -2595,10 +2833,10 @@ if (document.readyState === 'complete') {
 
     const lines = [];
     d.tp.forEach((tp, i) => {
-      lines.push({ value: tp, color: C.sky1, width: 1, dash: [5, 4], label: `TP${i+1} $${tp.toFixed(2)}` });
+      lines.push({ value: tp, color: C.sky1, width: 0.6, dash: [4, 4], label: `TP${i+1} $${tp.toFixed(2)}` });
     });
-    lines.push({ value: d.sl, color: C.rust, width: 1.5, label: `SL $${d.sl.toFixed(2)}` });
-    lines.push({ value: d.last, color: C.lem2, width: 1, dash: [2, 3] });
+    lines.push({ value: d.sl, color: C.rust, width: 0.9, label: `SL $${d.sl.toFixed(2)}` });
+    lines.push({ value: d.last, color: C.lem2, width: 0.5, dash: [2, 3] });
 
     new Chart(canvas, {
       type: 'line',
@@ -2608,7 +2846,7 @@ if (document.readyState === 'complete') {
           data: d.c,
           borderColor: C.sky2,
           backgroundColor: 'rgba(91, 168, 212, 0.10)',
-          borderWidth: 1.5,
+          borderWidth: 1.3,
           pointRadius: 0,
           pointHoverRadius: 4,
           pointHoverBackgroundColor: C.lem1,
@@ -2623,6 +2861,8 @@ if (document.readyState === 'complete') {
         maintainAspectRatio: false,
         animation: { duration: 600, easing: 'easeOutCubic' },
         interaction: { mode: 'index', intersect: false },
+        // give the right edge room for the volume profile + level labels
+        layout: { padding: { right: 4 } },
         plugins: {
           legend: { display: false },
           tooltip: {
@@ -2638,6 +2878,7 @@ if (document.readyState === 'complete') {
               label: item => `$${item.parsed.y.toFixed(2)}`,
             },
           },
+          volumeProfileOverlay: { bins: d.profile, clusters: d.clusters, maxWidth: 80 },
           flipLineAnnotations: { lines },
         },
         scales: {
@@ -2724,13 +2965,13 @@ if (document.readyState === 'complete') {
     document.querySelectorAll('.t10-card.flip').forEach(wireCard);
   }
 
-  // The Top-10 cards are appended async by the main initAll() loop.
-  // Observe the grid so newly added flip cards get wired automatically.
-  const grid = document.getElementById('t10Grid');
-  if (grid) {
-    wireAll();
-    new MutationObserver(wireAll).observe(grid, { childList: true });
-  }
+  // The Top-10 and Notable Mentions cards are appended async by the main
+  // initAll() loop. Observe both grids so newly added flip cards get wired.
+  wireAll();
+  ['t10Grid', 'notableGrid'].forEach(id => {
+    const g = document.getElementById(id);
+    if (g) new MutationObserver(wireAll).observe(g, { childList: true });
+  });
 })();
 </script>
 </body>
